@@ -1,0 +1,1514 @@
+<?xml version="1.0" encoding="utf-8"?>
+<MixxxControllerPreset schemaVersion="1" mixxxVersion="2.6">
+    <info>
+        <name>Pioneer DJM-S11 (MaZ Mix)</name>
+        <author>MGA Création</author>
+        <description>Mapping DJM-S11 façon Serato pour MaZ Mix : navigateur, boucles, pads (hot cues, boucles enregistrées, roll, stems, saut, tonalité, sampler), écran tactile et effets logiciels. La table mixe le son elle-même (DVS).</description>
+        <devices>
+            <product protocol="midi" vendor_id="0x2b73" product_id="0x0037"/>
+        </devices>
+    </info>
+    <settings>
+        <option variable="mixageLogiciel" type="boolean" default="false" label="Mixage par le logiciel (faders, EQ, filtres et crossfader de la table pilotent MaZ Mix)">
+            <description>À laisser décoché avec la DJM-S11 en DVS : la table mixe le son elle-même.</description>
+        </option>
+    </settings>
+    <controller id="DJM-S11">
+        <scriptfiles>
+            <file functionprefix="DJMS11" filename="Pioneer-DJM-S11-MaZ-scripts.js"/>
+        </scriptfiles>
+        <controls>
+            <control>
+                <description>SHIFT</description>
+                <group>[Master]</group>
+                <key>DJMS11.shiftBouton</key>
+                <status>0x96</status>
+                <midino>0x3F</midino>
+                <options>
+                    <Script-Binding/>
+                </options>
+            </control>
+            <control>
+                <description>BROWSE - tourner : liste des morceaux</description>
+                <group>[Library]</group>
+                <key>MoveVertical</key>
+                <status>0xB6</status>
+                <midino>0x40</midino>
+                <options>
+                    <SelectKnob/>
+                </options>
+            </control>
+            <control>
+                <description>SHIFT + BROWSE : crates / dossiers</description>
+                <group>[Library]</group>
+                <key>DJMS11.browseShift</key>
+                <status>0xB6</status>
+                <midino>0x64</midino>
+                <options>
+                    <Script-Binding/>
+                </options>
+            </control>
+            <control>
+                <description>BROWSE - appui : basculer crates / morceaux</description>
+                <group>[Library]</group>
+                <key>MoveFocusForward</key>
+                <status>0x96</status>
+                <midino>0x41</midino>
+                <options>
+                    <Normal/>
+                </options>
+            </control>
+            <control>
+                <description>SHIFT + BROWSE appui : ouvrir</description>
+                <group>[Library]</group>
+                <key>GoToItem</key>
+                <status>0x96</status>
+                <midino>0x42</midino>
+                <options>
+                    <Normal/>
+                </options>
+            </control>
+            <control>
+                <description>BACK : revenir</description>
+                <group>[Library]</group>
+                <key>MoveFocusBackward</key>
+                <status>0x96</status>
+                <midino>0x68</midino>
+                <options>
+                    <Normal/>
+                </options>
+            </control>
+            <control>
+                <description>SHIFT + BACK : bibliothèque plein écran</description>
+                <group>[Skin]</group>
+                <key>show_maximized_library</key>
+                <status>0x96</status>
+                <midino>0x67</midino>
+                <options>
+                    <Toggle/>
+                </options>
+            </control>
+            <control>
+                <description>LOAD platine 1</description>
+                <group>[Channel1]</group>
+                <key>DJMS11.charger</key>
+                <status>0x90</status>
+                <midino>0x46</midino>
+                <options>
+                    <Script-Binding/>
+                </options>
+            </control>
+            <control>
+                <description>SHIFT + LOAD platine 1 : instant double</description>
+                <group>[Channel1]</group>
+                <key>DJMS11.chargerShift</key>
+                <status>0x90</status>
+                <midino>0x67</midino>
+                <options>
+                    <Script-Binding/>
+                </options>
+            </control>
+            <control>
+                <description>4 BEAT LOOP platine 1</description>
+                <group>[Channel1]</group>
+                <key>beatloop_4_toggle</key>
+                <status>0x90</status>
+                <midino>0x14</midino>
+                <options>
+                    <Normal/>
+                </options>
+            </control>
+            <control>
+                <description>4 BEAT LOOP (option boucle) platine 1</description>
+                <group>[Channel1]</group>
+                <key>beatloop_4_toggle</key>
+                <status>0x90</status>
+                <midino>0x44</midino>
+                <options>
+                    <Normal/>
+                </options>
+            </control>
+            <control>
+                <description>SHIFT + 4 BEAT LOOP : reloop / sortie platine 1</description>
+                <group>[Channel1]</group>
+                <key>reloop_toggle</key>
+                <status>0x90</status>
+                <midino>0x50</midino>
+                <options>
+                    <Normal/>
+                </options>
+            </control>
+            <control>
+                <description>LOOP 1/2 platine 1</description>
+                <group>[Channel1]</group>
+                <key>loop_halve</key>
+                <status>0x90</status>
+                <midino>0x12</midino>
+                <options>
+                    <Normal/>
+                </options>
+            </control>
+            <control>
+                <description>SHIFT + LOOP 1/2 : loop in platine 1</description>
+                <group>[Channel1]</group>
+                <key>loop_in</key>
+                <status>0x90</status>
+                <midino>0x10</midino>
+                <options>
+                    <Normal/>
+                </options>
+            </control>
+            <control>
+                <description>LOOP x2 platine 1</description>
+                <group>[Channel1]</group>
+                <key>loop_double</key>
+                <status>0x90</status>
+                <midino>0x13</midino>
+                <options>
+                    <Normal/>
+                </options>
+            </control>
+            <control>
+                <description>SHIFT + LOOP x2 : loop out platine 1</description>
+                <group>[Channel1]</group>
+                <key>loop_out</key>
+                <status>0x90</status>
+                <midino>0x11</midino>
+                <options>
+                    <Normal/>
+                </options>
+            </control>
+            <control>
+                <description>PARAM gauche platine 1</description>
+                <group>[Channel1]</group>
+                <key>DJMS11.param</key>
+                <status>0x90</status>
+                <midino>0x24</midino>
+                <options>
+                    <Script-Binding/>
+                </options>
+            </control>
+            <control>
+                <description>PARAM droite platine 1</description>
+                <group>[Channel1]</group>
+                <key>DJMS11.param</key>
+                <status>0x90</status>
+                <midino>0x2C</midino>
+                <options>
+                    <Script-Binding/>
+                </options>
+            </control>
+            <control>
+                <description>SHIFT + PARAM gauche platine 1</description>
+                <group>[Channel1]</group>
+                <key>DJMS11.param</key>
+                <status>0x90</status>
+                <midino>0x01</midino>
+                <options>
+                    <Script-Binding/>
+                </options>
+            </control>
+            <control>
+                <description>SHIFT + PARAM droite platine 1</description>
+                <group>[Channel1]</group>
+                <key>DJMS11.param</key>
+                <status>0x90</status>
+                <midino>0x09</midino>
+                <options>
+                    <Script-Binding/>
+                </options>
+            </control>
+            <control>
+                <description>Mode des pads platine 1</description>
+                <group>[Channel1]</group>
+                <key>DJMS11.boutonMode</key>
+                <status>0x90</status>
+                <midino>0x1B</midino>
+                <options>
+                    <Script-Binding/>
+                </options>
+            </control>
+            <control>
+                <description>Mode des pads platine 1</description>
+                <group>[Channel1]</group>
+                <key>DJMS11.boutonMode</key>
+                <status>0x90</status>
+                <midino>0x69</midino>
+                <options>
+                    <Script-Binding/>
+                </options>
+            </control>
+            <control>
+                <description>Mode des pads platine 1</description>
+                <group>[Channel1]</group>
+                <key>DJMS11.boutonMode</key>
+                <status>0x90</status>
+                <midino>0x1E</midino>
+                <options>
+                    <Script-Binding/>
+                </options>
+            </control>
+            <control>
+                <description>Mode des pads platine 1</description>
+                <group>[Channel1]</group>
+                <key>DJMS11.boutonMode</key>
+                <status>0x90</status>
+                <midino>0x6B</midino>
+                <options>
+                    <Script-Binding/>
+                </options>
+            </control>
+            <control>
+                <description>Mode des pads platine 1</description>
+                <group>[Channel1]</group>
+                <key>DJMS11.boutonMode</key>
+                <status>0x90</status>
+                <midino>0x20</midino>
+                <options>
+                    <Script-Binding/>
+                </options>
+            </control>
+            <control>
+                <description>Mode des pads platine 1</description>
+                <group>[Channel1]</group>
+                <key>DJMS11.boutonMode</key>
+                <status>0x90</status>
+                <midino>0x6D</midino>
+                <options>
+                    <Script-Binding/>
+                </options>
+            </control>
+            <control>
+                <description>Mode des pads platine 1</description>
+                <group>[Channel1]</group>
+                <key>DJMS11.boutonMode</key>
+                <status>0x90</status>
+                <midino>0x22</midino>
+                <options>
+                    <Script-Binding/>
+                </options>
+            </control>
+            <control>
+                <description>Mode des pads platine 1</description>
+                <group>[Channel1]</group>
+                <key>DJMS11.boutonMode</key>
+                <status>0x90</status>
+                <midino>0x6F</midino>
+                <options>
+                    <Script-Binding/>
+                </options>
+            </control>
+            <control>
+                <description>SYNC platine 1</description>
+                <group>[Channel1]</group>
+                <key>sync_enabled</key>
+                <status>0x90</status>
+                <midino>0x58</midino>
+                <options>
+                    <Toggle/>
+                </options>
+            </control>
+            <control>
+                <description>SHIFT + SYNC : maître platine 1</description>
+                <group>[Channel1]</group>
+                <key>sync_leader</key>
+                <status>0x90</status>
+                <midino>0x0A</midino>
+                <options>
+                    <Toggle/>
+                </options>
+            </control>
+            <control>
+                <description>KEY LOCK platine 1</description>
+                <group>[Channel1]</group>
+                <key>keylock</key>
+                <status>0x90</status>
+                <midino>0x1A</midino>
+                <options>
+                    <Toggle/>
+                </options>
+            </control>
+            <control>
+                <description>BEND + platine 1</description>
+                <group>[Channel1]</group>
+                <key>rate_temp_up</key>
+                <status>0x90</status>
+                <midino>0x21</midino>
+                <options>
+                    <Normal/>
+                </options>
+            </control>
+            <control>
+                <description>BEND - platine 1</description>
+                <group>[Channel1]</group>
+                <key>rate_temp_down</key>
+                <status>0x90</status>
+                <midino>0x23</midino>
+                <options>
+                    <Normal/>
+                </options>
+            </control>
+            <control>
+                <description>Recherche à l'aiguille platine 1</description>
+                <group>[Channel1]</group>
+                <key>DJMS11.aiguille</key>
+                <status>0xB0</status>
+                <midino>0x43</midino>
+                <options>
+                    <Script-Binding/>
+                </options>
+            </control>
+            <control>
+                <description>PAD 1 platine 1</description>
+                <group>[Channel1]</group>
+                <key>DJMS11.pad</key>
+                <status>0x97</status>
+                <midino>0x00</midino>
+                <options>
+                    <Script-Binding/>
+                </options>
+            </control>
+            <control>
+                <description>PAD 2 platine 1</description>
+                <group>[Channel1]</group>
+                <key>DJMS11.pad</key>
+                <status>0x97</status>
+                <midino>0x01</midino>
+                <options>
+                    <Script-Binding/>
+                </options>
+            </control>
+            <control>
+                <description>PAD 3 platine 1</description>
+                <group>[Channel1]</group>
+                <key>DJMS11.pad</key>
+                <status>0x97</status>
+                <midino>0x02</midino>
+                <options>
+                    <Script-Binding/>
+                </options>
+            </control>
+            <control>
+                <description>PAD 4 platine 1</description>
+                <group>[Channel1]</group>
+                <key>DJMS11.pad</key>
+                <status>0x97</status>
+                <midino>0x03</midino>
+                <options>
+                    <Script-Binding/>
+                </options>
+            </control>
+            <control>
+                <description>PAD 5 platine 1</description>
+                <group>[Channel1]</group>
+                <key>DJMS11.pad</key>
+                <status>0x97</status>
+                <midino>0x04</midino>
+                <options>
+                    <Script-Binding/>
+                </options>
+            </control>
+            <control>
+                <description>PAD 6 platine 1</description>
+                <group>[Channel1]</group>
+                <key>DJMS11.pad</key>
+                <status>0x97</status>
+                <midino>0x05</midino>
+                <options>
+                    <Script-Binding/>
+                </options>
+            </control>
+            <control>
+                <description>PAD 7 platine 1</description>
+                <group>[Channel1]</group>
+                <key>DJMS11.pad</key>
+                <status>0x97</status>
+                <midino>0x06</midino>
+                <options>
+                    <Script-Binding/>
+                </options>
+            </control>
+            <control>
+                <description>PAD 8 platine 1</description>
+                <group>[Channel1]</group>
+                <key>DJMS11.pad</key>
+                <status>0x97</status>
+                <midino>0x07</midino>
+                <options>
+                    <Script-Binding/>
+                </options>
+            </control>
+            <control>
+                <description>PAD 1 + SHIFT platine 1</description>
+                <group>[Channel1]</group>
+                <key>DJMS11.pad</key>
+                <status>0x97</status>
+                <midino>0x08</midino>
+                <options>
+                    <Script-Binding/>
+                </options>
+            </control>
+            <control>
+                <description>PAD 2 + SHIFT platine 1</description>
+                <group>[Channel1]</group>
+                <key>DJMS11.pad</key>
+                <status>0x97</status>
+                <midino>0x09</midino>
+                <options>
+                    <Script-Binding/>
+                </options>
+            </control>
+            <control>
+                <description>PAD 3 + SHIFT platine 1</description>
+                <group>[Channel1]</group>
+                <key>DJMS11.pad</key>
+                <status>0x97</status>
+                <midino>0x0A</midino>
+                <options>
+                    <Script-Binding/>
+                </options>
+            </control>
+            <control>
+                <description>PAD 4 + SHIFT platine 1</description>
+                <group>[Channel1]</group>
+                <key>DJMS11.pad</key>
+                <status>0x97</status>
+                <midino>0x0B</midino>
+                <options>
+                    <Script-Binding/>
+                </options>
+            </control>
+            <control>
+                <description>PAD 5 + SHIFT platine 1</description>
+                <group>[Channel1]</group>
+                <key>DJMS11.pad</key>
+                <status>0x97</status>
+                <midino>0x0C</midino>
+                <options>
+                    <Script-Binding/>
+                </options>
+            </control>
+            <control>
+                <description>PAD 6 + SHIFT platine 1</description>
+                <group>[Channel1]</group>
+                <key>DJMS11.pad</key>
+                <status>0x97</status>
+                <midino>0x0D</midino>
+                <options>
+                    <Script-Binding/>
+                </options>
+            </control>
+            <control>
+                <description>PAD 7 + SHIFT platine 1</description>
+                <group>[Channel1]</group>
+                <key>DJMS11.pad</key>
+                <status>0x97</status>
+                <midino>0x0E</midino>
+                <options>
+                    <Script-Binding/>
+                </options>
+            </control>
+            <control>
+                <description>PAD 8 + SHIFT platine 1</description>
+                <group>[Channel1]</group>
+                <key>DJMS11.pad</key>
+                <status>0x97</status>
+                <midino>0x0F</midino>
+                <options>
+                    <Script-Binding/>
+                </options>
+            </control>
+            <control>
+                <description>Mixer (option logiciel) platine 1</description>
+                <group>[Channel1]</group>
+                <key>DJMS11.mixer</key>
+                <status>0xB0</status>
+                <midino>0x13</midino>
+                <options>
+                    <Script-Binding/>
+                </options>
+            </control>
+            <control>
+                <description>Mixer (option logiciel) platine 1</description>
+                <group>[Channel1]</group>
+                <key>DJMS11.mixer</key>
+                <status>0xB0</status>
+                <midino>0x04</midino>
+                <options>
+                    <Script-Binding/>
+                </options>
+            </control>
+            <control>
+                <description>Mixer (option logiciel) platine 1</description>
+                <group>[Channel1]</group>
+                <key>DJMS11.mixer</key>
+                <status>0xB0</status>
+                <midino>0x07</midino>
+                <options>
+                    <Script-Binding/>
+                </options>
+            </control>
+            <control>
+                <description>Mixer (option logiciel) platine 1</description>
+                <group>[Channel1]</group>
+                <key>DJMS11.mixer</key>
+                <status>0xB0</status>
+                <midino>0x0B</midino>
+                <options>
+                    <Script-Binding/>
+                </options>
+            </control>
+            <control>
+                <description>Mixer (option logiciel) platine 1</description>
+                <group>[Channel1]</group>
+                <key>DJMS11.mixer</key>
+                <status>0xB0</status>
+                <midino>0x0F</midino>
+                <options>
+                    <Script-Binding/>
+                </options>
+            </control>
+            <control>
+                <description>Mixer (option logiciel) platine 1</description>
+                <group>[Channel1]</group>
+                <key>DJMS11.mixer</key>
+                <status>0xB0</status>
+                <midino>0x01</midino>
+                <options>
+                    <Script-Binding/>
+                </options>
+            </control>
+            <control>
+                <description>LOAD platine 2</description>
+                <group>[Channel2]</group>
+                <key>DJMS11.charger</key>
+                <status>0x91</status>
+                <midino>0x46</midino>
+                <options>
+                    <Script-Binding/>
+                </options>
+            </control>
+            <control>
+                <description>SHIFT + LOAD platine 2 : instant double</description>
+                <group>[Channel2]</group>
+                <key>DJMS11.chargerShift</key>
+                <status>0x91</status>
+                <midino>0x47</midino>
+                <options>
+                    <Script-Binding/>
+                </options>
+            </control>
+            <control>
+                <description>4 BEAT LOOP platine 2</description>
+                <group>[Channel2]</group>
+                <key>beatloop_4_toggle</key>
+                <status>0x91</status>
+                <midino>0x14</midino>
+                <options>
+                    <Normal/>
+                </options>
+            </control>
+            <control>
+                <description>4 BEAT LOOP (option boucle) platine 2</description>
+                <group>[Channel2]</group>
+                <key>beatloop_4_toggle</key>
+                <status>0x91</status>
+                <midino>0x44</midino>
+                <options>
+                    <Normal/>
+                </options>
+            </control>
+            <control>
+                <description>SHIFT + 4 BEAT LOOP : reloop / sortie platine 2</description>
+                <group>[Channel2]</group>
+                <key>reloop_toggle</key>
+                <status>0x91</status>
+                <midino>0x50</midino>
+                <options>
+                    <Normal/>
+                </options>
+            </control>
+            <control>
+                <description>LOOP 1/2 platine 2</description>
+                <group>[Channel2]</group>
+                <key>loop_halve</key>
+                <status>0x91</status>
+                <midino>0x12</midino>
+                <options>
+                    <Normal/>
+                </options>
+            </control>
+            <control>
+                <description>SHIFT + LOOP 1/2 : loop in platine 2</description>
+                <group>[Channel2]</group>
+                <key>loop_in</key>
+                <status>0x91</status>
+                <midino>0x10</midino>
+                <options>
+                    <Normal/>
+                </options>
+            </control>
+            <control>
+                <description>LOOP x2 platine 2</description>
+                <group>[Channel2]</group>
+                <key>loop_double</key>
+                <status>0x91</status>
+                <midino>0x13</midino>
+                <options>
+                    <Normal/>
+                </options>
+            </control>
+            <control>
+                <description>SHIFT + LOOP x2 : loop out platine 2</description>
+                <group>[Channel2]</group>
+                <key>loop_out</key>
+                <status>0x91</status>
+                <midino>0x11</midino>
+                <options>
+                    <Normal/>
+                </options>
+            </control>
+            <control>
+                <description>PARAM gauche platine 2</description>
+                <group>[Channel2]</group>
+                <key>DJMS11.param</key>
+                <status>0x91</status>
+                <midino>0x24</midino>
+                <options>
+                    <Script-Binding/>
+                </options>
+            </control>
+            <control>
+                <description>PARAM droite platine 2</description>
+                <group>[Channel2]</group>
+                <key>DJMS11.param</key>
+                <status>0x91</status>
+                <midino>0x2C</midino>
+                <options>
+                    <Script-Binding/>
+                </options>
+            </control>
+            <control>
+                <description>SHIFT + PARAM gauche platine 2</description>
+                <group>[Channel2]</group>
+                <key>DJMS11.param</key>
+                <status>0x91</status>
+                <midino>0x01</midino>
+                <options>
+                    <Script-Binding/>
+                </options>
+            </control>
+            <control>
+                <description>SHIFT + PARAM droite platine 2</description>
+                <group>[Channel2]</group>
+                <key>DJMS11.param</key>
+                <status>0x91</status>
+                <midino>0x09</midino>
+                <options>
+                    <Script-Binding/>
+                </options>
+            </control>
+            <control>
+                <description>Mode des pads platine 2</description>
+                <group>[Channel2]</group>
+                <key>DJMS11.boutonMode</key>
+                <status>0x91</status>
+                <midino>0x1B</midino>
+                <options>
+                    <Script-Binding/>
+                </options>
+            </control>
+            <control>
+                <description>Mode des pads platine 2</description>
+                <group>[Channel2]</group>
+                <key>DJMS11.boutonMode</key>
+                <status>0x91</status>
+                <midino>0x69</midino>
+                <options>
+                    <Script-Binding/>
+                </options>
+            </control>
+            <control>
+                <description>Mode des pads platine 2</description>
+                <group>[Channel2]</group>
+                <key>DJMS11.boutonMode</key>
+                <status>0x91</status>
+                <midino>0x1E</midino>
+                <options>
+                    <Script-Binding/>
+                </options>
+            </control>
+            <control>
+                <description>Mode des pads platine 2</description>
+                <group>[Channel2]</group>
+                <key>DJMS11.boutonMode</key>
+                <status>0x91</status>
+                <midino>0x6B</midino>
+                <options>
+                    <Script-Binding/>
+                </options>
+            </control>
+            <control>
+                <description>Mode des pads platine 2</description>
+                <group>[Channel2]</group>
+                <key>DJMS11.boutonMode</key>
+                <status>0x91</status>
+                <midino>0x20</midino>
+                <options>
+                    <Script-Binding/>
+                </options>
+            </control>
+            <control>
+                <description>Mode des pads platine 2</description>
+                <group>[Channel2]</group>
+                <key>DJMS11.boutonMode</key>
+                <status>0x91</status>
+                <midino>0x6D</midino>
+                <options>
+                    <Script-Binding/>
+                </options>
+            </control>
+            <control>
+                <description>Mode des pads platine 2</description>
+                <group>[Channel2]</group>
+                <key>DJMS11.boutonMode</key>
+                <status>0x91</status>
+                <midino>0x22</midino>
+                <options>
+                    <Script-Binding/>
+                </options>
+            </control>
+            <control>
+                <description>Mode des pads platine 2</description>
+                <group>[Channel2]</group>
+                <key>DJMS11.boutonMode</key>
+                <status>0x91</status>
+                <midino>0x6F</midino>
+                <options>
+                    <Script-Binding/>
+                </options>
+            </control>
+            <control>
+                <description>SYNC platine 2</description>
+                <group>[Channel2]</group>
+                <key>sync_enabled</key>
+                <status>0x91</status>
+                <midino>0x58</midino>
+                <options>
+                    <Toggle/>
+                </options>
+            </control>
+            <control>
+                <description>SHIFT + SYNC : maître platine 2</description>
+                <group>[Channel2]</group>
+                <key>sync_leader</key>
+                <status>0x91</status>
+                <midino>0x0A</midino>
+                <options>
+                    <Toggle/>
+                </options>
+            </control>
+            <control>
+                <description>KEY LOCK platine 2</description>
+                <group>[Channel2]</group>
+                <key>keylock</key>
+                <status>0x91</status>
+                <midino>0x1A</midino>
+                <options>
+                    <Toggle/>
+                </options>
+            </control>
+            <control>
+                <description>BEND + platine 2</description>
+                <group>[Channel2]</group>
+                <key>rate_temp_up</key>
+                <status>0x91</status>
+                <midino>0x21</midino>
+                <options>
+                    <Normal/>
+                </options>
+            </control>
+            <control>
+                <description>BEND - platine 2</description>
+                <group>[Channel2]</group>
+                <key>rate_temp_down</key>
+                <status>0x91</status>
+                <midino>0x23</midino>
+                <options>
+                    <Normal/>
+                </options>
+            </control>
+            <control>
+                <description>Recherche à l'aiguille platine 2</description>
+                <group>[Channel2]</group>
+                <key>DJMS11.aiguille</key>
+                <status>0xB1</status>
+                <midino>0x43</midino>
+                <options>
+                    <Script-Binding/>
+                </options>
+            </control>
+            <control>
+                <description>PAD 1 platine 2</description>
+                <group>[Channel2]</group>
+                <key>DJMS11.pad</key>
+                <status>0x98</status>
+                <midino>0x00</midino>
+                <options>
+                    <Script-Binding/>
+                </options>
+            </control>
+            <control>
+                <description>PAD 2 platine 2</description>
+                <group>[Channel2]</group>
+                <key>DJMS11.pad</key>
+                <status>0x98</status>
+                <midino>0x01</midino>
+                <options>
+                    <Script-Binding/>
+                </options>
+            </control>
+            <control>
+                <description>PAD 3 platine 2</description>
+                <group>[Channel2]</group>
+                <key>DJMS11.pad</key>
+                <status>0x98</status>
+                <midino>0x02</midino>
+                <options>
+                    <Script-Binding/>
+                </options>
+            </control>
+            <control>
+                <description>PAD 4 platine 2</description>
+                <group>[Channel2]</group>
+                <key>DJMS11.pad</key>
+                <status>0x98</status>
+                <midino>0x03</midino>
+                <options>
+                    <Script-Binding/>
+                </options>
+            </control>
+            <control>
+                <description>PAD 5 platine 2</description>
+                <group>[Channel2]</group>
+                <key>DJMS11.pad</key>
+                <status>0x98</status>
+                <midino>0x04</midino>
+                <options>
+                    <Script-Binding/>
+                </options>
+            </control>
+            <control>
+                <description>PAD 6 platine 2</description>
+                <group>[Channel2]</group>
+                <key>DJMS11.pad</key>
+                <status>0x98</status>
+                <midino>0x05</midino>
+                <options>
+                    <Script-Binding/>
+                </options>
+            </control>
+            <control>
+                <description>PAD 7 platine 2</description>
+                <group>[Channel2]</group>
+                <key>DJMS11.pad</key>
+                <status>0x98</status>
+                <midino>0x06</midino>
+                <options>
+                    <Script-Binding/>
+                </options>
+            </control>
+            <control>
+                <description>PAD 8 platine 2</description>
+                <group>[Channel2]</group>
+                <key>DJMS11.pad</key>
+                <status>0x98</status>
+                <midino>0x07</midino>
+                <options>
+                    <Script-Binding/>
+                </options>
+            </control>
+            <control>
+                <description>PAD 1 + SHIFT platine 2</description>
+                <group>[Channel2]</group>
+                <key>DJMS11.pad</key>
+                <status>0x98</status>
+                <midino>0x08</midino>
+                <options>
+                    <Script-Binding/>
+                </options>
+            </control>
+            <control>
+                <description>PAD 2 + SHIFT platine 2</description>
+                <group>[Channel2]</group>
+                <key>DJMS11.pad</key>
+                <status>0x98</status>
+                <midino>0x09</midino>
+                <options>
+                    <Script-Binding/>
+                </options>
+            </control>
+            <control>
+                <description>PAD 3 + SHIFT platine 2</description>
+                <group>[Channel2]</group>
+                <key>DJMS11.pad</key>
+                <status>0x98</status>
+                <midino>0x0A</midino>
+                <options>
+                    <Script-Binding/>
+                </options>
+            </control>
+            <control>
+                <description>PAD 4 + SHIFT platine 2</description>
+                <group>[Channel2]</group>
+                <key>DJMS11.pad</key>
+                <status>0x98</status>
+                <midino>0x0B</midino>
+                <options>
+                    <Script-Binding/>
+                </options>
+            </control>
+            <control>
+                <description>PAD 5 + SHIFT platine 2</description>
+                <group>[Channel2]</group>
+                <key>DJMS11.pad</key>
+                <status>0x98</status>
+                <midino>0x0C</midino>
+                <options>
+                    <Script-Binding/>
+                </options>
+            </control>
+            <control>
+                <description>PAD 6 + SHIFT platine 2</description>
+                <group>[Channel2]</group>
+                <key>DJMS11.pad</key>
+                <status>0x98</status>
+                <midino>0x0D</midino>
+                <options>
+                    <Script-Binding/>
+                </options>
+            </control>
+            <control>
+                <description>PAD 7 + SHIFT platine 2</description>
+                <group>[Channel2]</group>
+                <key>DJMS11.pad</key>
+                <status>0x98</status>
+                <midino>0x0E</midino>
+                <options>
+                    <Script-Binding/>
+                </options>
+            </control>
+            <control>
+                <description>PAD 8 + SHIFT platine 2</description>
+                <group>[Channel2]</group>
+                <key>DJMS11.pad</key>
+                <status>0x98</status>
+                <midino>0x0F</midino>
+                <options>
+                    <Script-Binding/>
+                </options>
+            </control>
+            <control>
+                <description>Mixer (option logiciel) platine 2</description>
+                <group>[Channel2]</group>
+                <key>DJMS11.mixer</key>
+                <status>0xB1</status>
+                <midino>0x13</midino>
+                <options>
+                    <Script-Binding/>
+                </options>
+            </control>
+            <control>
+                <description>Mixer (option logiciel) platine 2</description>
+                <group>[Channel2]</group>
+                <key>DJMS11.mixer</key>
+                <status>0xB1</status>
+                <midino>0x04</midino>
+                <options>
+                    <Script-Binding/>
+                </options>
+            </control>
+            <control>
+                <description>Mixer (option logiciel) platine 2</description>
+                <group>[Channel2]</group>
+                <key>DJMS11.mixer</key>
+                <status>0xB1</status>
+                <midino>0x07</midino>
+                <options>
+                    <Script-Binding/>
+                </options>
+            </control>
+            <control>
+                <description>Mixer (option logiciel) platine 2</description>
+                <group>[Channel2]</group>
+                <key>DJMS11.mixer</key>
+                <status>0xB1</status>
+                <midino>0x0B</midino>
+                <options>
+                    <Script-Binding/>
+                </options>
+            </control>
+            <control>
+                <description>Mixer (option logiciel) platine 2</description>
+                <group>[Channel2]</group>
+                <key>DJMS11.mixer</key>
+                <status>0xB1</status>
+                <midino>0x0F</midino>
+                <options>
+                    <Script-Binding/>
+                </options>
+            </control>
+            <control>
+                <description>Mixer (option logiciel) platine 2</description>
+                <group>[Channel2]</group>
+                <key>DJMS11.mixer</key>
+                <status>0xB1</status>
+                <midino>0x01</midino>
+                <options>
+                    <Script-Binding/>
+                </options>
+            </control>
+            <control>
+                <description>Crossfader (option logiciel)</description>
+                <group>[Master]</group>
+                <key>DJMS11.mixer</key>
+                <status>0xB6</status>
+                <midino>0x1F</midino>
+                <options>
+                    <Script-Binding/>
+                </options>
+            </control>
+            <control>
+                <description>Écran Touch MIDI keylock</description>
+                <group>[Channel1]</group>
+                <key>keylock</key>
+                <status>0x96</status>
+                <midino>0x4F</midino>
+                <options>
+                    <Toggle/>
+                </options>
+            </control>
+            <control>
+                <description>Écran Touch MIDI pitch_up</description>
+                <group>[Channel1]</group>
+                <key>pitch_up</key>
+                <status>0x96</status>
+                <midino>0x50</midino>
+                <options>
+                    <Normal/>
+                </options>
+            </control>
+            <control>
+                <description>Écran Touch MIDI pitch_down</description>
+                <group>[Channel1]</group>
+                <key>pitch_down</key>
+                <status>0x96</status>
+                <midino>0x51</midino>
+                <options>
+                    <Normal/>
+                </options>
+            </control>
+            <control>
+                <description>Écran Touch MIDI keylock</description>
+                <group>[Channel2]</group>
+                <key>keylock</key>
+                <status>0x96</status>
+                <midino>0x53</midino>
+                <options>
+                    <Toggle/>
+                </options>
+            </control>
+            <control>
+                <description>Écran Touch MIDI pitch_up</description>
+                <group>[Channel2]</group>
+                <key>pitch_up</key>
+                <status>0x96</status>
+                <midino>0x54</midino>
+                <options>
+                    <Normal/>
+                </options>
+            </control>
+            <control>
+                <description>Écran Touch MIDI pitch_down</description>
+                <group>[Channel2]</group>
+                <key>pitch_down</key>
+                <status>0x96</status>
+                <midino>0x55</midino>
+                <options>
+                    <Normal/>
+                </options>
+            </control>
+            <control>
+                <description>Écran Touch MIDI beatsync</description>
+                <group>[Channel1]</group>
+                <key>beatsync</key>
+                <status>0x96</status>
+                <midino>0x56</midino>
+                <options>
+                    <Normal/>
+                </options>
+            </control>
+            <control>
+                <description>Écran Touch MIDI DJMS11.synchroOff</description>
+                <group>[Channel1]</group>
+                <key>DJMS11.synchroOff</key>
+                <status>0x96</status>
+                <midino>0x57</midino>
+                <options>
+                    <Script-Binding/>
+                </options>
+            </control>
+            <control>
+                <description>Écran Touch MIDI sync_key</description>
+                <group>[Channel1]</group>
+                <key>sync_key</key>
+                <status>0x96</status>
+                <midino>0x58</midino>
+                <options>
+                    <Normal/>
+                </options>
+            </control>
+            <control>
+                <description>Écran Touch MIDI reset_key</description>
+                <group>[Channel1]</group>
+                <key>reset_key</key>
+                <status>0x96</status>
+                <midino>0x59</midino>
+                <options>
+                    <Normal/>
+                </options>
+            </control>
+            <control>
+                <description>Écran Touch MIDI beatsync</description>
+                <group>[Channel2]</group>
+                <key>beatsync</key>
+                <status>0x96</status>
+                <midino>0x5B</midino>
+                <options>
+                    <Normal/>
+                </options>
+            </control>
+            <control>
+                <description>Écran Touch MIDI DJMS11.synchroOff</description>
+                <group>[Channel2]</group>
+                <key>DJMS11.synchroOff</key>
+                <status>0x96</status>
+                <midino>0x5C</midino>
+                <options>
+                    <Script-Binding/>
+                </options>
+            </control>
+            <control>
+                <description>Écran Touch MIDI sync_key</description>
+                <group>[Channel2]</group>
+                <key>sync_key</key>
+                <status>0x96</status>
+                <midino>0x5D</midino>
+                <options>
+                    <Normal/>
+                </options>
+            </control>
+            <control>
+                <description>Écran Touch MIDI reset_key</description>
+                <group>[Channel2]</group>
+                <key>reset_key</key>
+                <status>0x96</status>
+                <midino>0x5E</midino>
+                <options>
+                    <Normal/>
+                </options>
+            </control>
+            <control>
+                <description>Écran Touch MIDI DJMS11.tempoReset</description>
+                <group>[Channel1]</group>
+                <key>DJMS11.tempoReset</key>
+                <status>0x96</status>
+                <midino>0x61</midino>
+                <options>
+                    <Script-Binding/>
+                </options>
+            </control>
+            <control>
+                <description>Écran Touch MIDI sync_enabled</description>
+                <group>[Channel1]</group>
+                <key>sync_enabled</key>
+                <status>0x96</status>
+                <midino>0x62</midino>
+                <options>
+                    <Toggle/>
+                </options>
+            </control>
+            <control>
+                <description>Écran Touch MIDI play</description>
+                <group>[Channel1]</group>
+                <key>play</key>
+                <status>0x96</status>
+                <midino>0x63</midino>
+                <options>
+                    <Toggle/>
+                </options>
+            </control>
+            <control>
+                <description>Écran Touch MIDI quantize</description>
+                <group>[Channel1]</group>
+                <key>quantize</key>
+                <status>0x96</status>
+                <midino>0x64</midino>
+                <options>
+                    <Toggle/>
+                </options>
+            </control>
+            <control>
+                <description>Écran Touch MIDI show_maximized_library</description>
+                <group>[Skin]</group>
+                <key>show_maximized_library</key>
+                <status>0x96</status>
+                <midino>0x65</midino>
+                <options>
+                    <Toggle/>
+                </options>
+            </control>
+            <control>
+                <description>Écran Touch MIDI toggle_recording</description>
+                <group>[Recording]</group>
+                <key>toggle_recording</key>
+                <status>0x96</status>
+                <midino>0x66</midino>
+                <options>
+                    <Normal/>
+                </options>
+            </control>
+            <control>
+                <description>Écran Touch MIDI DJMS11.tempoReset</description>
+                <group>[Channel2]</group>
+                <key>DJMS11.tempoReset</key>
+                <status>0x96</status>
+                <midino>0x69</midino>
+                <options>
+                    <Script-Binding/>
+                </options>
+            </control>
+            <control>
+                <description>Écran Touch MIDI sync_enabled</description>
+                <group>[Channel2]</group>
+                <key>sync_enabled</key>
+                <status>0x96</status>
+                <midino>0x6A</midino>
+                <options>
+                    <Toggle/>
+                </options>
+            </control>
+            <control>
+                <description>Écran Touch MIDI play</description>
+                <group>[Channel2]</group>
+                <key>play</key>
+                <status>0x96</status>
+                <midino>0x6B</midino>
+                <options>
+                    <Toggle/>
+                </options>
+            </control>
+            <control>
+                <description>FX1 bouton</description>
+                <group>[EffectRack1_EffectUnit1]</group>
+                <key>DJMS11.effetBouton</key>
+                <status>0x94</status>
+                <midino>0x70</midino>
+                <options>
+                    <Script-Binding/>
+                </options>
+            </control>
+            <control>
+                <description>FX1 bouton</description>
+                <group>[EffectRack1_EffectUnit1]</group>
+                <key>DJMS11.effetBouton</key>
+                <status>0x94</status>
+                <midino>0x71</midino>
+                <options>
+                    <Script-Binding/>
+                </options>
+            </control>
+            <control>
+                <description>FX1 bouton</description>
+                <group>[EffectRack1_EffectUnit1]</group>
+                <key>DJMS11.effetBouton</key>
+                <status>0x94</status>
+                <midino>0x72</midino>
+                <options>
+                    <Script-Binding/>
+                </options>
+            </control>
+            <control>
+                <description>FX1 bouton</description>
+                <group>[EffectRack1_EffectUnit1]</group>
+                <key>DJMS11.effetBouton</key>
+                <status>0x94</status>
+                <midino>0x63</midino>
+                <options>
+                    <Script-Binding/>
+                </options>
+            </control>
+            <control>
+                <description>FX1 bouton</description>
+                <group>[EffectRack1_EffectUnit1]</group>
+                <key>DJMS11.effetBouton</key>
+                <status>0x94</status>
+                <midino>0x64</midino>
+                <options>
+                    <Script-Binding/>
+                </options>
+            </control>
+            <control>
+                <description>FX1 bouton</description>
+                <group>[EffectRack1_EffectUnit1]</group>
+                <key>DJMS11.effetBouton</key>
+                <status>0x94</status>
+                <midino>0x65</midino>
+                <options>
+                    <Script-Binding/>
+                </options>
+            </control>
+            <control>
+                <description>FX1 LEVEL/DEPTH</description>
+                <group>[EffectRack1_EffectUnit1]</group>
+                <key>DJMS11.effetNiveau</key>
+                <status>0xB4</status>
+                <midino>0x02</midino>
+                <options>
+                    <Script-Binding/>
+                </options>
+            </control>
+            <control>
+                <description>FX1 LEVEL/DEPTH</description>
+                <group>[EffectRack1_EffectUnit1]</group>
+                <key>DJMS11.effetNiveau</key>
+                <status>0xB4</status>
+                <midino>0x04</midino>
+                <options>
+                    <Script-Binding/>
+                </options>
+            </control>
+            <control>
+                <description>FX1 LEVEL/DEPTH</description>
+                <group>[EffectRack1_EffectUnit1]</group>
+                <key>DJMS11.effetNiveau</key>
+                <status>0xB4</status>
+                <midino>0x06</midino>
+                <options>
+                    <Script-Binding/>
+                </options>
+            </control>
+            <control>
+                <description>Levier CH1 EFFECT</description>
+                <group>[EffectRack1_EffectUnit1]</group>
+                <key>DJMS11.levierEffet</key>
+                <status>0x94</status>
+                <midino>0x50</midino>
+                <options>
+                    <Script-Binding/>
+                </options>
+            </control>
+            <control>
+                <description>FX2 bouton</description>
+                <group>[EffectRack1_EffectUnit2]</group>
+                <key>DJMS11.effetBouton</key>
+                <status>0x95</status>
+                <midino>0x70</midino>
+                <options>
+                    <Script-Binding/>
+                </options>
+            </control>
+            <control>
+                <description>FX2 bouton</description>
+                <group>[EffectRack1_EffectUnit2]</group>
+                <key>DJMS11.effetBouton</key>
+                <status>0x95</status>
+                <midino>0x71</midino>
+                <options>
+                    <Script-Binding/>
+                </options>
+            </control>
+            <control>
+                <description>FX2 bouton</description>
+                <group>[EffectRack1_EffectUnit2]</group>
+                <key>DJMS11.effetBouton</key>
+                <status>0x95</status>
+                <midino>0x72</midino>
+                <options>
+                    <Script-Binding/>
+                </options>
+            </control>
+            <control>
+                <description>FX2 bouton</description>
+                <group>[EffectRack1_EffectUnit2]</group>
+                <key>DJMS11.effetBouton</key>
+                <status>0x95</status>
+                <midino>0x63</midino>
+                <options>
+                    <Script-Binding/>
+                </options>
+            </control>
+            <control>
+                <description>FX2 bouton</description>
+                <group>[EffectRack1_EffectUnit2]</group>
+                <key>DJMS11.effetBouton</key>
+                <status>0x95</status>
+                <midino>0x64</midino>
+                <options>
+                    <Script-Binding/>
+                </options>
+            </control>
+            <control>
+                <description>FX2 bouton</description>
+                <group>[EffectRack1_EffectUnit2]</group>
+                <key>DJMS11.effetBouton</key>
+                <status>0x95</status>
+                <midino>0x65</midino>
+                <options>
+                    <Script-Binding/>
+                </options>
+            </control>
+            <control>
+                <description>FX2 LEVEL/DEPTH</description>
+                <group>[EffectRack1_EffectUnit2]</group>
+                <key>DJMS11.effetNiveau</key>
+                <status>0xB5</status>
+                <midino>0x02</midino>
+                <options>
+                    <Script-Binding/>
+                </options>
+            </control>
+            <control>
+                <description>FX2 LEVEL/DEPTH</description>
+                <group>[EffectRack1_EffectUnit2]</group>
+                <key>DJMS11.effetNiveau</key>
+                <status>0xB5</status>
+                <midino>0x04</midino>
+                <options>
+                    <Script-Binding/>
+                </options>
+            </control>
+            <control>
+                <description>FX2 LEVEL/DEPTH</description>
+                <group>[EffectRack1_EffectUnit2]</group>
+                <key>DJMS11.effetNiveau</key>
+                <status>0xB5</status>
+                <midino>0x06</midino>
+                <options>
+                    <Script-Binding/>
+                </options>
+            </control>
+            <control>
+                <description>Levier CH2 EFFECT</description>
+                <group>[EffectRack1_EffectUnit2]</group>
+                <key>DJMS11.levierEffet</key>
+                <status>0x95</status>
+                <midino>0x50</midino>
+                <options>
+                    <Script-Binding/>
+                </options>
+            </control>
+        </controls>
+        <outputs/>
+    </controller>
+</MixxxControllerPreset>

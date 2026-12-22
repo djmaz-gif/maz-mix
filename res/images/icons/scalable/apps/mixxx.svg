@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="fond" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1C2136"/>
+      <stop offset="1" stop-color="#0D111B"/>
+    </linearGradient>
+    <linearGradient id="deg" x1="0" y1="1" x2="1" y2="0">
+      <stop offset="0" stop-color="#FF2E7E"/>
+      <stop offset="1" stop-color="#FF8A00"/>
+    </linearGradient>
+    <radialGradient id="halo" cx="0.5" cy="0.55" r="0.5">
+      <stop offset="0" stop-color="#FF4D73" stop-opacity="0.35"/>
+      <stop offset="1" stop-color="#FF4D73" stop-opacity="0"/>
+    </radialGradient>
+    <clipPath id="sq"><rect x="100" y="100" width="824" height="824" rx="185"/></clipPath>
+    <g id="sillons">
+      <circle r="200" fill="none" stroke="#ffffff" stroke-opacity="0.06" stroke-width="2"/>
+      <circle r="180" fill="none" stroke="#ffffff" stroke-opacity="0.05" stroke-width="2"/>
+      <circle r="160" fill="none" stroke="#ffffff" stroke-opacity="0.07" stroke-width="2"/>
+      <circle r="140" fill="none" stroke="#ffffff" stroke-opacity="0.05" stroke-width="2"/>
+      <circle r="120" fill="none" stroke="#ffffff" stroke-opacity="0.06" stroke-width="2"/>
+    </g>
+  </defs>
+  <rect x="100" y="100" width="824" height="824" rx="185" fill="url(#fond)"/>
+  <g clip-path="url(#sq)">
+    <rect x="100" y="100" width="824" height="824" fill="url(#halo)"/>
+    <!-- platine de gauche -->
+    <g transform="translate(395 540)">
+      <circle r="225" fill="#08090E"/>
+      <use href="#sillons"/>
+      <circle r="88" fill="#2A3048"/>
+      <circle r="12" fill="#0D111B"/>
+    </g>
+    <!-- platine de droite, devant -->
+    <g transform="translate(630 470)">
+      <circle r="238" fill="#0D111B"/>
+      <circle r="225" fill="#08090E"/>
+      <use href="#sillons"/>
+      <circle r="88" fill="url(#deg)"/>
+      <circle r="12" fill="#0D111B"/>
+      <circle r="250" fill="none" stroke="url(#deg)" stroke-width="22" stroke-linecap="round"
+              stroke-dasharray="1100 2000" transform="rotate(115)"/>
+    </g>
+    <!-- crossfader -->
+    <rect x="290" y="828" width="444" height="16" rx="8" fill="#ffffff" fill-opacity="0.14"/>
+    <rect x="540" y="808" width="56" height="56" rx="14" fill="url(#deg)"/>
+  </g>
+</svg>
