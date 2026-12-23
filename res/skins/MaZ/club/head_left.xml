@@ -1,0 +1,88 @@
+<!--
+Bandeau du morceau, platine de gauche
+-->
+<Template>
+  <WidgetGroup>
+    <ObjectName>ClubHead</ObjectName>
+    <Layout>horizontal</Layout>
+    <SizePolicy>me,f</SizePolicy>
+    <Children>
+      <Label>
+        <ObjectName>ClubNumber<Variable name="ChanNum"/></ObjectName>
+        <Size>44f,44f</Size>
+        <Alignment>center</Alignment>
+        <Text><Variable name="ChanNum"/></Text>
+      </Label>
+      <WidgetGroup>
+        <Size>10f,1min</Size>
+      </WidgetGroup>
+      <WidgetGroup>
+        <Layout>vertical</Layout>
+        <SizePolicy>i,f</SizePolicy>
+        <Children>
+          <TrackProperty>
+            <ObjectName>ClubTitle</ObjectName>
+            <TooltipId>track_title</TooltipId>
+            <Size>0me,29f</Size>
+            <Property>titleInfo</Property>
+            <Alignment>left</Alignment>
+            <Elide>right</Elide>
+            <Channel><Variable name="ChanNum"/></Channel>
+          </TrackProperty>
+          <TrackProperty>
+            <ObjectName>ClubArtist</ObjectName>
+            <TooltipId>track_artist</TooltipId>
+            <Size>0me,18f</Size>
+            <Property>artist</Property>
+            <Alignment>left</Alignment>
+            <Elide>right</Elide>
+            <Channel><Variable name="ChanNum"/></Channel>
+          </TrackProperty>
+        </Children>
+      </WidgetGroup>
+      <WidgetGroup>
+        <Size>8f,1min</Size>
+      </WidgetGroup>
+      <WidgetGroup>
+        <Layout>horizontal</Layout>
+        <Size>44f,26f</Size>
+        <Children>
+          <Key>
+            <ObjectName>ClubKey</ObjectName>
+            <TooltipId>track_key</TooltipId>
+            <Group><Variable name="Group"/></Group>
+            <Size>44f,26f</Size>
+            <Alignment>center</Alignment>
+            <Connection>
+              <ConfigKey><Variable name="Group"/>,visual_key</ConfigKey>
+            </Connection>
+          </Key>
+        </Children>
+        <Connection>
+          <ConfigKey><Variable name="Group"/>,track_loaded</ConfigKey>
+          <BindProperty>visible</BindProperty>
+        </Connection>
+      </WidgetGroup>
+      <WidgetGroup>
+        <Layout>horizontal</Layout>
+        <Size>130f,30f</Size>
+        <Children>
+          <NumberPos>
+            <ObjectName>ClubTime</ObjectName>
+            <TooltipId>track_time</TooltipId>
+            <Size>130f,30f</Size>
+            <Alignment>center</Alignment>
+            <Channel><Variable name="ChanNum"/></Channel>
+            <Connection>
+              <ConfigKey><Variable name="Group"/>,playposition</ConfigKey>
+            </Connection>
+          </NumberPos>
+        </Children>
+        <Connection>
+          <ConfigKey><Variable name="Group"/>,track_loaded</ConfigKey>
+          <BindProperty>visible</BindProperty>
+        </Connection>
+      </WidgetGroup>
+    </Children>
+  </WidgetGroup>
+</Template>

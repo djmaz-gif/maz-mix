@@ -42,6 +42,9 @@
       <attribute persist="true" config_key="[Skin],timing_shift_buttons">0</attribute>
 
     <!-- Decks -->
+      <!-- page de pads affichée : 0=Cues 1=Stems 2=Roll 3=Saut -->
+      <attribute persist="true" config_key="[Skin],maz_pads_1">0</attribute>
+      <attribute persist="true" config_key="[Skin],maz_pads_2">0</attribute>
       <!-- general -->
       <attribute persist="true" config_key="[Skin],show_4decks">0</attribute>
       <attribute persist="true" config_key="[Skin],show_hotcues">1</attribute>
@@ -61,7 +64,7 @@
       <!-- Full deck -->
       <attribute persist="true" config_key="[Skin],show_rate_controls">1</attribute>
       <attribute persist="true" config_key="[Skin],show_rate_control_buttons">1</attribute>
-      <attribute persist="true" config_key="[Skin],show_beatgrid_controls">1</attribute>
+      <attribute persist="true" config_key="[Skin],show_beatgrid_controls">0</attribute>
       <!-- Compact deck -->
       <attribute persist="true" config_key="[Skin],show_rate_controls_compact">1</attribute>
       <attribute persist="true" config_key="[Skin],show_loop_controls_compact">1</attribute>
@@ -79,7 +82,7 @@
       <attribute persist="true" config_key="[Skin],show_xfader">1</attribute>
       <attribute persist="true" config_key="[LateNight],show_vumeters_compact">1</attribute>
     <!-- Effects -->
-      <attribute persist="true" config_key="[Skin],show_effectrack">1</attribute>
+      <attribute persist="true" config_key="[Skin],show_effectrack">0</attribute>
       <attribute persist="true" config_key="[Skin],show_4effectunits">0</attribute>
       <attribute persist="true" config_key="[Skin],show_superknobs">0</attribute>
     <!-- Samplers -->
@@ -173,13 +176,13 @@
       <!-- Waveform & Overview colors -->
       <!-- This is a hack to have a grey background in empty decks.
           When a track is loaded the bg gets darker for better contrast -->
-      <SetVariable name="BgColorOverview_12">#19191a</SetVariable>
-      <SetVariable name="BgColorOverview_34">#001b23</SetVariable>
+      <SetVariable name="BgColorOverview_12">#111725</SetVariable>
+      <SetVariable name="BgColorOverview_34">#111725</SetVariable>
       <SetVariable name="BgColorOverview_SamPre">rgba(15, 15, 15, 20)</SetVariable>
-      <SetVariable name="BgColorWaveform_12">#0f0f0e</SetVariable>
-      <SetVariable name="BgColorWaveform_34">#001b23</SetVariable>
-      <SetVariable name="SignalColor_12">#d9b28c</SetVariable>
-      <SetVariable name="SignalColor_34">#7bc6c3</SetVariable>
+      <SetVariable name="BgColorWaveform_12">#080B13</SetVariable>
+      <SetVariable name="BgColorWaveform_34">#080B13</SetVariable>
+      <SetVariable name="SignalColor_12">#FF1478</SetVariable>
+      <SetVariable name="SignalColor_34">#FFC446</SetVariable>
 
       <!-- Only named colors are accepted, see w3 color chart
           https://www.w3.org/wiki/CSS/Properties/color/keywords -->
@@ -197,7 +200,7 @@
 
       <SetVariable name="AxesColor">#999</SetVariable>
       <SetVariable name="BeatColor">#999</SetVariable>
-      <SetVariable name="PlayPosColor">#00c6ff</SetVariable>
+      <SetVariable name="PlayPosColor">#FFFFFF</SetVariable>
       <SetVariable name="CueColor">#ff7a01</SetVariable>
       <SetVariable name="LoopColor">#00b400</SetVariable>
       <SetVariable name="IntroOutroColor">#2c5c9a</SetVariable>
@@ -592,63 +595,22 @@
                 <!-- Waveforms, Decks, Effects... /  Library
                 This view needs to be set up first because it instantiates
                 the mini deck Singletons we need in maximized library view. -->
-                <Splitter>
-                  <ObjectName>WaveformSplitter</ObjectName>
-                  <Orientation>vertical</Orientation>
-                  <SizePolicy>me,min</SizePolicy>
-                  <SplitSizes>100,550</SplitSizes>
-                  <SplitSizesConfigKey>[Skin],stackedWaveforms_splitSize</SplitSizesConfigKey>
-                  <Collapsible>0,0</Collapsible>
+                <WidgetGroup>
+                  <ObjectName>DecksMixerContainer</ObjectName>
+                  <Layout>vertical</Layout>
+                  <SizePolicy>me,me</SizePolicy>
                   <Children>
+                    <Template src="skins:MaZ/club/decks.xml"/>
 
-                    <WidgetGroup>
-                      <Layout>vertical</Layout>
-                      <SizePolicy>me,me</SizePolicy>
-                      <Children>
-                        <Template src="skins:MaZ/waveforms_container.xml"/>
-                      </Children>
-                      <Connection>
-                        <ConfigKey persist="true">[Skin],show_waveforms</ConfigKey>
-                        <BindProperty>visible</BindProperty>
-                      </Connection>
-                    </WidgetGroup>
+                    <Template src="skins:MaZ/fx_rack.xml"/>
+                    <Template src="skins:MaZ/samplers_rack.xml"/>
+                    <Template src="skins:MaZ/mic_aux_rack.xml"/>
 
-                    <WidgetGroup>
-                      <ObjectName>DecksMixerContainer</ObjectName>
-                      <Layout>vertical</Layout>
-                      <SizePolicy>me,me</SizePolicy>
-                      <Children>
-                        <WidgetGroup><!-- Top spacer when waveforms are hidden -->
-                          <ObjectName>ToolbarDeckSpacer</ObjectName>
-                          <Connection>
-                            <ConfigKey persist="true">[Skin],show_waveforms</ConfigKey>
-                            <Transform><Not/></Transform>
-                            <BindProperty>visible</BindProperty>
-                          </Connection>
-                        </WidgetGroup><!-- ToolbarDeckSpacer -->
-
-                        <WidgetGroup>
-                          <Layout>horizontal</Layout>
-                          <SizePolicy>me,max</SizePolicy>
-                          <Children>
-                            <Template src="skins:MaZ/decks/decks_left.xml"/>
-                            <Template src="skins:MaZ/mixer.xml"/>
-                            <Template src="skins:MaZ/decks/decks_right.xml"/>
-                          </Children>
-                        </WidgetGroup>
-
-                        <Template src="skins:MaZ/fx_rack.xml"/>
-                        <Template src="skins:MaZ/samplers_rack.xml"/>
-                        <Template src="skins:MaZ/mic_aux_rack.xml"/>
-
-                        <SingletonContainer>
-                          <ObjectName>LibrarySingleton</ObjectName>
-                        </SingletonContainer>
-                      </Children>
-                    </WidgetGroup>
-
+                    <SingletonContainer>
+                      <ObjectName>LibrarySingleton</ObjectName>
+                    </SingletonContainer>
                   </Children>
-                </Splitter>
+                </WidgetGroup>
                 <!-- Decks, Effects, Samplers, Mic/Aux, Library -->
 
                 <!-- Maximized Library & mini decks only -->

@@ -83,7 +83,7 @@ Description:
               <SizePolicy>me,min</SizePolicy>
               <Children>
                 <Template src="skins:MaZ/helpers/skin_settings_button_2state.xml">
-                  <SetVariable name="Text">Fx controls</SetVariable>
+                  <SetVariable name="Text">Effets</SetVariable>
                   <SetVariable name="Setting">[Skin],show_sampler_fx</SetVariable>
                 </Template>
 
@@ -133,7 +133,7 @@ Description:
                       <TooltipId>SaveSamplerBank</TooltipId>
                       <ObjectName>SkinSettingsText</ObjectName>
                       <Size>140min,18f</Size>
-                      <Text>Sampler Bank</Text>
+                      <Text>Banque de samples</Text>
                       <Alignment>left</Alignment>
                     </Label>
                   </Children>

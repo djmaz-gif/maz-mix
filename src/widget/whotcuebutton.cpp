@@ -8,6 +8,7 @@
 #include <QDropEvent>
 #include <QMimeData>
 #include <QMouseEvent>
+#include <QPainter>
 
 #include "mixer/playerinfo.h"
 #include "moc_whotcuebutton.cpp"
@@ -30,6 +31,7 @@ WHotcueButton::WHotcueButton(QWidget* pParent, const QString& group)
           m_group(group),
           m_hotcue(Cue::kNoHotCue),
           m_hoverCueColor(false),
+          m_showLabel(false),
           m_pCoColor(nullptr),
           m_cueColorDimThreshold(kDefaultDimBrightThreshold),
           m_bCueColorDimmed(false),
@@ -73,6 +75,19 @@ void WHotcueButton::setup(const QDomNode& node, const SkinContext& context) {
         m_dndRectMargins = QMargins(dndMargin, dndMargin, dndMargin, dndMargin);
     }
 
+    m_showLabel = context.selectBool(node, QStringLiteral("ShowLabel"), false);
+    if (m_showLabel) {
+        connect(&PlayerInfo::instance(),
+                &PlayerInfo::trackChanged,
+                this,
+                [this](const QString& group, TrackPointer pNewTrack, TrackPointer) {
+                    if (group == m_group) {
+                        slotTrackChanged(pNewTrack);
+                    }
+                });
+        slotTrackChanged(PlayerInfo::instance().getTrackInfo(m_group));
+    }
+
     // Store config pointer in case we need to create a cue menu later on
     m_pConfig = context.getConfig();
 
@@ -112,6 +127,49 @@ void WHotcueButton::setup(const QDomNode& node, const SkinContext& context) {
     if (!con.isNull()) {
         SKIN_WARNING(node, context, QStringLiteral("Additional Connections are not allowed"));
     }
+}
+
+void WHotcueButton::slotTrackChanged(TrackPointer pTrack) {
+    if (m_pLabelTrack) {
+        disconnect(m_pLabelTrack.get(), &Track::cuesUpdated, this, nullptr);
+    }
+    m_pLabelTrack = pTrack;
+    if (m_pLabelTrack) {
+        connect(m_pLabelTrack.get(),
+                &Track::cuesUpdated,
+                this,
+                &WHotcueButton::slotCuesUpdated);
+    }
+    slotCuesUpdated();
+}
+
+void WHotcueButton::slotCuesUpdated() {
+    m_label.clear();
+    if (m_pLabelTrack) {
+        const QList<CuePointer> cueList = m_pLabelTrack->getCuePoints();
+        for (const auto& pCue : cueList) {
+            if (pCue->getHotCue() == m_hotcue) {
+                m_label = pCue->getLabel();
+                break;
+            }
+        }
+    }
+    update();
+}
+
+void WHotcueButton::paintEvent(QPaintEvent* pEvent) {
+    WPushButton::paintEvent(pEvent);
+    if (!m_showLabel) {
+        return;
+    }
+    QPainter painter(this);
+    painter.setFont(font());
+    painter.setPen(palette().color(QPalette::WindowText));
+    const QString text = m_label.isEmpty() ? QString::number(m_hotcue + 1) : m_label;
+    const QRect textRect = rect().adjusted(8, 5, -6, -5);
+    painter.drawText(textRect,
+            Qt::AlignLeft | Qt::AlignTop,
+            fontMetrics().elidedText(text, Qt::ElideRight, textRect.width()));
 }
 
 void WHotcueButton::mousePressEvent(QMouseEvent* pEvent) {

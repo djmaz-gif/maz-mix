@@ -1,0 +1,28 @@
+<!--
+Onglet des pads. Variables : Page, Text
+-->
+<Template>
+  <PushButton>
+    <ObjectName>ClubTab</ObjectName>
+    <Size>30me,26f</Size>
+    <NumberStates>2</NumberStates>
+    <RightClickIsPushButton>false</RightClickIsPushButton>
+    <State>
+      <Number>0</Number>
+      <Text><Variable name="Text"/></Text>
+      <Alignment>center</Alignment>
+    </State>
+    <State>
+      <Number>1</Number>
+      <Text><Variable name="Text"/></Text>
+      <Alignment>center</Alignment>
+    </State>
+    <Connection>
+      <ConfigKey>[Skin],maz_pads_<Variable name="ChanNum"/></ConfigKey>
+      <Transform>
+        <IsEqual><Variable name="Page"/></IsEqual>
+      </Transform>
+      <ButtonState>LeftButton</ButtonState>
+    </Connection>
+  </PushButton>
+</Template>

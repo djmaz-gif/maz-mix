@@ -281,7 +281,8 @@ class MarkerGeometry {
             bool useIcon,
             Qt::Alignment align,
             float breadth,
-            int level) {
+            int level,
+            bool vertical) {
         // If the label is 1 character long, and this character isn't a letter or a number,
         // we can assume it's a special symbol
         m_isSymbol = !useIcon && label.length() == 1 && !label[0].isLetterOrNumber();
@@ -355,11 +356,14 @@ class MarkerGeometry {
         // label rect width has to be even.
         const qreal widthRounding{alignHCenter ? 2.f : 1.f};
 
+        const QSizeF labelSize = vertical
+                ? QSizeF{capHeight, m_contentRect.width()}
+                : QSizeF{m_contentRect.width(), capHeight};
         m_labelRect = QRectF{0.f,
                 0.f,
-                std::ceil((m_contentRect.width() + 2.f * margin) / widthRounding) *
+                std::ceil((labelSize.width() + 2.f * margin) / widthRounding) *
                         widthRounding,
-                std::ceil(capHeight + 2.f * margin)};
+                std::ceil(labelSize.height() + 2.f * margin)};
 
         m_imageSize = QSizeF{m_labelRect.width() + 1.f, breadth};
 
@@ -462,7 +466,9 @@ QImage WaveformMark::generateImage(qreal devicePixelRatio) {
     const bool useIcon = m_iconPath != "";
 
     // Determine drawing geometries
-    const MarkerGeometry markerGeometry{label, useIcon, m_align, m_breadth, m_level};
+    const bool vertical = m_orientation == Qt::Vertical;
+    const MarkerGeometry markerGeometry{
+            label, useIcon, m_align, m_breadth, m_level, vertical};
 
     m_label.setAreaRect(markerGeometry.labelRect());
 
@@ -534,6 +540,14 @@ QImage WaveformMark::generateImage(qreal devicePixelRatio) {
         path.addRoundedRect(markerGeometry.labelRect(), 2.f, 2.f);
         painter.fillPath(path, fillColor());
         painter.drawPath(path);
+
+        if (vertical) {
+            const QPointF center = markerGeometry.labelRect().center();
+            painter.setWorldMatrixEnabled(true);
+            painter.translate(center);
+            painter.rotate(-90);
+            painter.translate(-center);
+        }
 
         // Center m_contentRect.width() and m_contentRect.height() inside m_labelRect
         // and apply the offset x,y so the text ends up in the centered width,height.

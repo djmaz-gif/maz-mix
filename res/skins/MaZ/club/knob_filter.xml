@@ -1,0 +1,62 @@
+<!--
+Filtre de la platine. Un clic sur le nom le coupe. Variable : KnobColor
+-->
+<Template>
+  <WidgetGroup>
+    <ObjectName>ClubKnob</ObjectName>
+    <Layout>vertical</Layout>
+    <Size>52f,62f</Size>
+    <Children>
+      <WidgetGroup>
+        <Layout>horizontal</Layout>
+        <SizePolicy>me,f</SizePolicy>
+        <Children>
+          <WidgetGroup>
+            <Size>0me,1min</Size>
+          </WidgetGroup>
+          <KnobComposed>
+            <TooltipId>QuickEffectRack_super1</TooltipId>
+            <Size>44f,44f</Size>
+            <Knob>skins:MaZ/club/img/knob_line.svg</Knob>
+            <BackPath>skins:MaZ/club/img/knob.svg</BackPath>
+            <MinAngle>-130</MinAngle>
+            <MaxAngle>130</MaxAngle>
+            <ArcRadius>18</ArcRadius>
+            <ArcThickness>3</ArcThickness>
+            <ArcBgThickness>3</ArcBgThickness>
+            <ArcBgColor>#28314A</ArcBgColor>
+            <ArcColor><Variable name="KnobColor"/></ArcColor>
+            <ArcRoundCaps>true</ArcRoundCaps>
+            <Connection>
+              <ConfigKey>[QuickEffectRack1_<Variable name="Group"/>],super1</ConfigKey>
+            </Connection>
+          </KnobComposed>
+          <WidgetGroup>
+            <Size>0me,1min</Size>
+          </WidgetGroup>
+        </Children>
+      </WidgetGroup>
+      <PushButton>
+        <TooltipId>QuickEffectRack_enabled</TooltipId>
+        <ObjectName>ClubFilter</ObjectName>
+        <Size>52f,16f</Size>
+        <NumberStates>2</NumberStates>
+        <RightClickIsPushButton>false</RightClickIsPushButton>
+        <State>
+          <Number>0</Number>
+          <Text>Filtre</Text>
+          <Alignment>center</Alignment>
+        </State>
+        <State>
+          <Number>1</Number>
+          <Text>Filtre</Text>
+          <Alignment>center</Alignment>
+        </State>
+        <Connection>
+          <ConfigKey>[QuickEffectRack1_<Variable name="Group"/>],enabled</ConfigKey>
+          <ButtonState>LeftButton</ButtonState>
+        </Connection>
+      </PushButton>
+    </Children>
+  </WidgetGroup>
+</Template>

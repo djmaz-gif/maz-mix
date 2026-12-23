@@ -1,0 +1,163 @@
+<!--
+Onde verticale. Variables : ChanNum, SignalColor, BgColorWaveform
+-->
+<Template>
+  <SetVariable name="Group">[Channel<Variable name="ChanNum"/>]</SetVariable>
+  <WidgetGroup>
+    <ObjectName>ClubWave<Variable name="ChanNum"/></ObjectName>
+    <Layout>vertical</Layout>
+    <MinimumSize>54,0</MinimumSize>
+    <MaximumSize>134,</MaximumSize>
+    <SizePolicy>me,me</SizePolicy>
+    <Children>
+      <WidgetGroup>
+        <Layout>horizontal</Layout>
+        <SizePolicy>me,me</SizePolicy>
+        <Children>
+          <Visual>
+            <TooltipId>waveform_display</TooltipId>
+            <Orientation>vertical</Orientation>
+            <Channel><Variable name="ChanNum"/></Channel>
+            <BgColor><Variable name="BgColorWaveform"/></BgColor>
+            <SignalColor><Variable name="SignalColor"/></SignalColor>
+            <SignalHighColor/>
+            <SignalMidColor/>
+            <SignalLowColor/>
+            <SignalRGBHighColor>#5BB8FF</SignalRGBHighColor>
+            <SignalRGBMidColor>#FFC446</SignalRGBMidColor>
+            <SignalRGBLowColor><Variable name="SignalColor"/></SignalRGBLowColor>
+            <BeatColor><Variable name="BeatColor"/></BeatColor>
+            <AxesColor><Variable name="AxesColor"/></AxesColor>
+            <BeatHighlightColor/>
+            <PlayPosColor>#FFFFFF</PlayPosColor>
+            <EndOfTrackColor><Variable name="EndOfTrackColor"/></EndOfTrackColor>
+            <SlipBorderOutlineColor><Variable name="SlipBorderOutlineColor"/></SlipBorderOutlineColor>
+            <SlipBorderTopOutlineSize>10</SlipBorderTopOutlineSize>
+            <SlipBorderBottomOutlineSize>20</SlipBorderBottomOutlineSize>
+            <PassthroughLabelColor><Variable name="PassthroughLabelColor"/></PassthroughLabelColor>
+            <DimBrightThreshold><Variable name="DimBrightThresholdWaveform"/></DimBrightThreshold>
+            <DefaultMark>
+              <Align>bottom|right</Align>
+              <Color>#FF0000</Color>
+              <TextColor>#FFFFFF</TextColor>
+              <Text>%1</Text>
+            </DefaultMark>
+            <Mark>
+              <Control>cue_point</Control>
+              <Text>CUE</Text>
+              <Align>top|right</Align>
+              <Color><Variable name="CueColor"/></Color>
+              <TextColor>#FFFFFF</TextColor>
+            </Mark>
+            <MarkRange>
+              <StartControl>loop_start_position</StartControl>
+              <EndControl>loop_end_position</EndControl>
+              <EnabledControl>loop_enabled</EnabledControl>
+              <Color><Variable name="LoopColor"/></Color>
+              <Opacity>0.8</Opacity>
+              <DisabledColor>#FFFFFF</DisabledColor>
+              <DisabledOpacity>0.5</DisabledOpacity>
+            </MarkRange>
+            <Mark>
+              <Control>loop_start_position</Control>
+              <Text>↻</Text>
+              <Icon>skins:MaZ/classic/style/mark_loop.svg</Icon>
+              <Align>top|left</Align>
+              <Color><Variable name="LoopColor"/></Color>
+              <TextColor>#FFFFFF</TextColor>
+            </Mark>
+            <Mark>
+              <Control>loop_end_position</Control>
+              <Align>top|right</Align>
+              <Color><Variable name="LoopColor"/></Color>
+              <TextColor>#FFFFFF</TextColor>
+            </Mark>
+            <MarkRange>
+              <StartControl>intro_start_position</StartControl>
+              <EndControl>intro_end_position</EndControl>
+              <VisibilityControl>[Skin],show_intro_outro_cues</VisibilityControl>
+              <Color><Variable name="IntroOutroColor"/></Color>
+              <Opacity>0.1</Opacity>
+              <DurationTextColor>#ffffff</DurationTextColor>
+              <DurationTextLocation>after</DurationTextLocation>
+            </MarkRange>
+            <Mark>
+              <Control>intro_start_position</Control>
+              <Text>◢</Text>
+              <Icon>skins:MaZ/classic/style/mark_intro.svg</Icon>
+              <VisibilityControl>[Skin],show_intro_outro_cues</VisibilityControl>
+              <Align>top|right</Align>
+              <Color><Variable name="IntroOutroColor"/></Color>
+              <TextColor>#FFFFFF</TextColor>
+            </Mark>
+            <Mark>
+              <Control>intro_end_position</Control>
+              <VisibilityControl>[Skin],show_intro_outro_cues</VisibilityControl>
+              <Text>◢</Text>
+              <Icon>skins:MaZ/classic/style/mark_intro.svg</Icon>
+              <Align>top|left</Align>
+              <Color><Variable name="IntroOutroColor"/></Color>
+              <TextColor>#FFFFFF</TextColor>
+            </Mark>
+            <MarkRange>
+              <StartControl>outro_start_position</StartControl>
+              <EndControl>outro_end_position</EndControl>
+              <VisibilityControl>[Skin],show_intro_outro_cues</VisibilityControl>
+              <Color><Variable name="IntroOutroColor"/></Color>
+              <Opacity>0.1</Opacity>
+              <DurationTextColor>#ffffff</DurationTextColor>
+              <DurationTextLocation>before</DurationTextLocation>
+            </MarkRange>
+            <Mark>
+              <Control>outro_start_position</Control>
+              <VisibilityControl>[Skin],show_intro_outro_cues</VisibilityControl>
+              <Text>◣</Text>
+              <Icon>skins:MaZ/classic/style/mark_outro.svg</Icon>
+              <Align>top|right</Align>
+              <Color><Variable name="IntroOutroColor"/></Color>
+              <TextColor>#FFFFFF</TextColor>
+            </Mark>
+            <Mark>
+              <Control>outro_end_position</Control>
+              <Text>◣</Text>
+              <Icon>skins:MaZ/classic/style/mark_outro.svg</Icon>
+              <VisibilityControl>[Skin],show_intro_outro_cues</VisibilityControl>
+              <Align>top|left</Align>
+              <Color><Variable name="IntroOutroColor"/></Color>
+              <TextColor>#FFFFFF</TextColor>
+            </Mark>
+          </Visual>
+        </Children>
+      </WidgetGroup>
+      <WidgetGroup>
+        <ObjectName>ClubLoops</ObjectName>
+        <Layout>horizontal</Layout>
+        <SizePolicy>me,f</SizePolicy>
+        <Children>
+          <Template src="skins:MaZ/club/pad_small.xml">
+            <SetVariable name="Size">20me,22f</SetVariable>
+            <SetVariable name="Text">|◀</SetVariable>
+            <SetVariable name="Tip">beats_translate_earlier</SetVariable>
+            <SetVariable name="ConfigKey"><Variable name="Group"/>,beats_translate_earlier</SetVariable>
+          </Template>
+          <Template src="skins:MaZ/club/pad_small.xml">
+            <SetVariable name="Size">20me,22f</SetVariable>
+            <SetVariable name="Text">Grille</SetVariable>
+            <SetVariable name="Tip">beats_translate_curpos</SetVariable>
+            <SetVariable name="ConfigKey"><Variable name="Group"/>,beats_translate_curpos</SetVariable>
+          </Template>
+          <Template src="skins:MaZ/club/pad_small.xml">
+            <SetVariable name="Size">20me,22f</SetVariable>
+            <SetVariable name="Text">▶|</SetVariable>
+            <SetVariable name="Tip">beats_translate_later</SetVariable>
+            <SetVariable name="ConfigKey"><Variable name="Group"/>,beats_translate_later</SetVariable>
+          </Template>
+        </Children>
+        <Connection>
+          <ConfigKey>[Skin],show_beatgrid_controls</ConfigKey>
+          <BindProperty>visible</BindProperty>
+        </Connection>
+      </WidgetGroup>
+    </Children>
+  </WidgetGroup>
+</Template>

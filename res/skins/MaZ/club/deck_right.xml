@@ -1,0 +1,25 @@
+<!--
+Platine de droite. Variables : ChanNum, DeckColor, DeckStart, DeckEnd
+-->
+<Template>
+  <SetVariable name="Group">[Channel<Variable name="ChanNum"/>]</SetVariable>
+  <WidgetGroup>
+    <ObjectName>ClubDeck<Variable name="ChanNum"/></ObjectName>
+    <Layout>vertical</Layout>
+    <Size>0me,332f</Size>
+    <SizePolicy>me,f</SizePolicy>
+    <Children>
+      <Template src="skins:MaZ/club/head_right.xml"/>
+      <WidgetGroup>
+        <ObjectName>ClubBody</ObjectName>
+        <Layout>horizontal</Layout>
+        <SizePolicy>me,me</SizePolicy>
+        <Children>
+          <Template src="skins:MaZ/club/platter.xml"/>
+          <Template src="skins:MaZ/club/pads.xml"/>
+          <Template src="skins:MaZ/club/pitch.xml"/>
+        </Children>
+      </WidgetGroup>
+    </Children>
+  </WidgetGroup>
+</Template>

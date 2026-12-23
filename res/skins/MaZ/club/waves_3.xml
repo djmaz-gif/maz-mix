@@ -1,0 +1,34 @@
+<!--
+Onde verticale de la platine 3, si elle est affichée
+-->
+<Template>
+  <WidgetGroup>
+    <ObjectName>ClubWaves</ObjectName>
+    <Layout>horizontal</Layout>
+    <MaximumSize>160,</MaximumSize>
+    <SizePolicy>me,me</SizePolicy>
+    <Children>
+      <WidgetGroup>
+        <Layout>horizontal</Layout>
+        <SizePolicy>me,me</SizePolicy>
+        <Children>
+          <Template src="skins:MaZ/club/overview.xml">
+            <SetVariable name="ChanNum">3</SetVariable>
+            <SetVariable name="SignalColor">#FFC446</SetVariable>
+            <SetVariable name="BgColor">#111725</SetVariable>
+            <SetVariable name="OverviewFontSize">11</SetVariable>
+          </Template>
+          <Template src="skins:MaZ/club/wave.xml">
+            <SetVariable name="ChanNum">3</SetVariable>
+            <SetVariable name="SignalColor">#FFC446</SetVariable>
+            <SetVariable name="BgColorWaveform">#080B13</SetVariable>
+          </Template>
+        </Children>
+      </WidgetGroup>
+    </Children>
+    <Connection>
+      <ConfigKey>[Skin],show_waveforms</ConfigKey>
+      <BindProperty>visible</BindProperty>
+    </Connection>
+  </WidgetGroup>
+</Template>

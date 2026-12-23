@@ -24,7 +24,7 @@ constexpr double kDefaultPermanentRateChangeCoarse = 0.50;
 constexpr double kDefaultPermanentRateChangeFine = 0.05;
 constexpr int kDefaultRateRampSensitivity = 250;
 constexpr double kDefaultPositionDisplayType =
-        static_cast<double>(TrackTime::DisplayMode::ELAPSED_AND_REMAINING);
+        static_cast<double>(TrackTime::DisplayMode::REMAINING);
 // bool kDefaultCloneDeckOnLoad is defined in header file to make it available
 // to playermanager.cpp
 const QString kAppGroup = QStringLiteral("[App]");

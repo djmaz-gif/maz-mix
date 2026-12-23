@@ -1,0 +1,660 @@
+<!--
+Pads (Cues, Stems, Roll, Saut) et boucles. Variables : ChanNum, Group
+-->
+<Template>
+  <WidgetGroup>
+    <ObjectName>ClubPads</ObjectName>
+    <Layout>vertical</Layout>
+    <SizePolicy>me,me</SizePolicy>
+    <Children>
+      <WidgetGroup>
+        <ObjectName>ClubTabs</ObjectName>
+        <Layout>horizontal</Layout>
+        <SizePolicy>me,f</SizePolicy>
+        <Children>
+          <Template src="skins:MaZ/club/tab.xml">
+            <SetVariable name="Page">0</SetVariable>
+            <SetVariable name="Text">Cues</SetVariable>
+          </Template>
+          <Template src="skins:MaZ/club/tab.xml">
+            <SetVariable name="Page">1</SetVariable>
+            <SetVariable name="Text">Stems</SetVariable>
+          </Template>
+          <Template src="skins:MaZ/club/tab.xml">
+            <SetVariable name="Page">2</SetVariable>
+            <SetVariable name="Text">Roll</SetVariable>
+          </Template>
+          <Template src="skins:MaZ/club/tab.xml">
+            <SetVariable name="Page">3</SetVariable>
+            <SetVariable name="Text">Saut</SetVariable>
+          </Template>
+        </Children>
+      </WidgetGroup>
+      <WidgetGroup>
+        <Layout>vertical</Layout>
+        <SizePolicy>me,me</SizePolicy>
+        <Children>
+          <WidgetGroup>
+            <Layout>vertical</Layout>
+            <SizePolicy>me,me</SizePolicy>
+            <Children>
+              <WidgetGroup>
+                <ObjectName>ClubPadPage</ObjectName>
+                <Layout>vertical</Layout>
+                <SizePolicy>me,me</SizePolicy>
+                <Children>
+                  <WidgetGroup>
+                    <ObjectName>ClubPadRow</ObjectName>
+                    <Layout>horizontal</Layout>
+                    <SizePolicy>me,me</SizePolicy>
+                    <Children>
+                      <Template src="skins:MaZ/club/hotcue.xml">
+                        <SetVariable name="number">1</SetVariable>
+                      </Template>
+                      <Template src="skins:MaZ/club/hotcue.xml">
+                        <SetVariable name="number">2</SetVariable>
+                      </Template>
+                      <Template src="skins:MaZ/club/hotcue.xml">
+                        <SetVariable name="number">3</SetVariable>
+                      </Template>
+                      <Template src="skins:MaZ/club/hotcue.xml">
+                        <SetVariable name="number">4</SetVariable>
+                      </Template>
+                    </Children>
+                  </WidgetGroup>
+                  <WidgetGroup>
+                    <ObjectName>ClubPadRow</ObjectName>
+                    <Layout>horizontal</Layout>
+                    <SizePolicy>me,me</SizePolicy>
+                    <Children>
+                      <Template src="skins:MaZ/club/hotcue.xml">
+                        <SetVariable name="number">5</SetVariable>
+                      </Template>
+                      <Template src="skins:MaZ/club/hotcue.xml">
+                        <SetVariable name="number">6</SetVariable>
+                      </Template>
+                      <Template src="skins:MaZ/club/hotcue.xml">
+                        <SetVariable name="number">7</SetVariable>
+                      </Template>
+                      <Template src="skins:MaZ/club/hotcue.xml">
+                        <SetVariable name="number">8</SetVariable>
+                      </Template>
+                    </Children>
+                  </WidgetGroup>
+                </Children>
+              </WidgetGroup>
+            </Children>
+            <Connection>
+              <ConfigKey persist="true">[Skin],maz_pads_<Variable name="ChanNum"/></ConfigKey>
+              <Transform>
+                <IsEqual>0</IsEqual>
+              </Transform>
+              <BindProperty>visible</BindProperty>
+            </Connection>
+          </WidgetGroup>
+          <WidgetGroup>
+            <Layout>vertical</Layout>
+            <SizePolicy>me,me</SizePolicy>
+            <Children>
+              <WidgetGroup>
+                <Layout>vertical</Layout>
+                <SizePolicy>me,me</SizePolicy>
+                <Children>
+                  <WidgetGroup>
+                    <Layout>vertical</Layout>
+                    <SizePolicy>me,me</SizePolicy>
+                    <Children>
+                      <WidgetGroup>
+                        <RequiresStem>true</RequiresStem>
+                        <ObjectName>ClubPadPage</ObjectName>
+                        <Layout>vertical</Layout>
+                        <SizePolicy>me,me</SizePolicy>
+                        <Children>
+                          <WidgetGroup>
+                            <ObjectName>ClubPadRow</ObjectName>
+                            <Layout>horizontal</Layout>
+                            <SizePolicy>me,me</SizePolicy>
+                            <Children>
+                              <PushButton>
+                                <TooltipId>StemMuteButton</TooltipId>
+                                <ObjectName>ClubPadStem</ObjectName>
+                                <Size>50me,50me</Size>
+                                <NumberStates>2</NumberStates>
+                                <RightClickIsPushButton>false</RightClickIsPushButton>
+                                <State>
+                                  <Number>0</Number>
+                                  <Text>Batterie</Text>
+                                  <Alignment>center</Alignment>
+                                </State>
+                                <State>
+                                  <Number>1</Number>
+                                  <Text>Batterie</Text>
+                                  <Alignment>center</Alignment>
+                                </State>
+                                <Connection>
+                                  <ConfigKey>[Channel<Variable name="ChanNum"/>_Stem1],mute</ConfigKey>
+                                  <Transform>
+                                    <Not/>
+                                  </Transform>
+                                  <ButtonState>LeftButton</ButtonState>
+                                </Connection>
+                              </PushButton>
+                              <PushButton>
+                                <TooltipId>StemMuteButton</TooltipId>
+                                <ObjectName>ClubPadStem</ObjectName>
+                                <Size>50me,50me</Size>
+                                <NumberStates>2</NumberStates>
+                                <RightClickIsPushButton>false</RightClickIsPushButton>
+                                <State>
+                                  <Number>0</Number>
+                                  <Text>Basse</Text>
+                                  <Alignment>center</Alignment>
+                                </State>
+                                <State>
+                                  <Number>1</Number>
+                                  <Text>Basse</Text>
+                                  <Alignment>center</Alignment>
+                                </State>
+                                <Connection>
+                                  <ConfigKey>[Channel<Variable name="ChanNum"/>_Stem2],mute</ConfigKey>
+                                  <Transform>
+                                    <Not/>
+                                  </Transform>
+                                  <ButtonState>LeftButton</ButtonState>
+                                </Connection>
+                              </PushButton>
+                              <PushButton>
+                                <TooltipId>StemMuteButton</TooltipId>
+                                <ObjectName>ClubPadStem</ObjectName>
+                                <Size>50me,50me</Size>
+                                <NumberStates>2</NumberStates>
+                                <RightClickIsPushButton>false</RightClickIsPushButton>
+                                <State>
+                                  <Number>0</Number>
+                                  <Text>Autres</Text>
+                                  <Alignment>center</Alignment>
+                                </State>
+                                <State>
+                                  <Number>1</Number>
+                                  <Text>Autres</Text>
+                                  <Alignment>center</Alignment>
+                                </State>
+                                <Connection>
+                                  <ConfigKey>[Channel<Variable name="ChanNum"/>_Stem3],mute</ConfigKey>
+                                  <Transform>
+                                    <Not/>
+                                  </Transform>
+                                  <ButtonState>LeftButton</ButtonState>
+                                </Connection>
+                              </PushButton>
+                              <PushButton>
+                                <TooltipId>StemMuteButton</TooltipId>
+                                <ObjectName>ClubPadStem</ObjectName>
+                                <Size>50me,50me</Size>
+                                <NumberStates>2</NumberStates>
+                                <RightClickIsPushButton>false</RightClickIsPushButton>
+                                <State>
+                                  <Number>0</Number>
+                                  <Text>Voix</Text>
+                                  <Alignment>center</Alignment>
+                                </State>
+                                <State>
+                                  <Number>1</Number>
+                                  <Text>Voix</Text>
+                                  <Alignment>center</Alignment>
+                                </State>
+                                <Connection>
+                                  <ConfigKey>[Channel<Variable name="ChanNum"/>_Stem4],mute</ConfigKey>
+                                  <Transform>
+                                    <Not/>
+                                  </Transform>
+                                  <ButtonState>LeftButton</ButtonState>
+                                </Connection>
+                              </PushButton>
+                            </Children>
+                          </WidgetGroup>
+                          <WidgetGroup>
+                            <ObjectName>ClubPadRow</ObjectName>
+                            <Layout>horizontal</Layout>
+                            <SizePolicy>me,me</SizePolicy>
+                            <Children>
+                              <PushButton>
+                                <TooltipId>QuickEffectRack_enabled</TooltipId>
+                                <ObjectName>ClubPadFx</ObjectName>
+                                <Size>50me,50me</Size>
+                                <NumberStates>2</NumberStates>
+                                <RightClickIsPushButton>false</RightClickIsPushButton>
+                                <State>
+                                  <Number>0</Number>
+                                  <Text>Filtre</Text>
+                                  <Alignment>center</Alignment>
+                                </State>
+                                <State>
+                                  <Number>1</Number>
+                                  <Text>Filtre</Text>
+                                  <Alignment>center</Alignment>
+                                </State>
+                                <Connection>
+                                  <ConfigKey>[QuickEffectRack1_[Channel<Variable name="ChanNum"/>_Stem1]],enabled</ConfigKey>
+                                  <ButtonState>LeftButton</ButtonState>
+                                </Connection>
+                              </PushButton>
+                              <PushButton>
+                                <TooltipId>QuickEffectRack_enabled</TooltipId>
+                                <ObjectName>ClubPadFx</ObjectName>
+                                <Size>50me,50me</Size>
+                                <NumberStates>2</NumberStates>
+                                <RightClickIsPushButton>false</RightClickIsPushButton>
+                                <State>
+                                  <Number>0</Number>
+                                  <Text>Filtre</Text>
+                                  <Alignment>center</Alignment>
+                                </State>
+                                <State>
+                                  <Number>1</Number>
+                                  <Text>Filtre</Text>
+                                  <Alignment>center</Alignment>
+                                </State>
+                                <Connection>
+                                  <ConfigKey>[QuickEffectRack1_[Channel<Variable name="ChanNum"/>_Stem2]],enabled</ConfigKey>
+                                  <ButtonState>LeftButton</ButtonState>
+                                </Connection>
+                              </PushButton>
+                              <PushButton>
+                                <TooltipId>QuickEffectRack_enabled</TooltipId>
+                                <ObjectName>ClubPadFx</ObjectName>
+                                <Size>50me,50me</Size>
+                                <NumberStates>2</NumberStates>
+                                <RightClickIsPushButton>false</RightClickIsPushButton>
+                                <State>
+                                  <Number>0</Number>
+                                  <Text>Filtre</Text>
+                                  <Alignment>center</Alignment>
+                                </State>
+                                <State>
+                                  <Number>1</Number>
+                                  <Text>Filtre</Text>
+                                  <Alignment>center</Alignment>
+                                </State>
+                                <Connection>
+                                  <ConfigKey>[QuickEffectRack1_[Channel<Variable name="ChanNum"/>_Stem3]],enabled</ConfigKey>
+                                  <ButtonState>LeftButton</ButtonState>
+                                </Connection>
+                              </PushButton>
+                              <PushButton>
+                                <TooltipId>QuickEffectRack_enabled</TooltipId>
+                                <ObjectName>ClubPadFx</ObjectName>
+                                <Size>50me,50me</Size>
+                                <NumberStates>2</NumberStates>
+                                <RightClickIsPushButton>false</RightClickIsPushButton>
+                                <State>
+                                  <Number>0</Number>
+                                  <Text>Filtre</Text>
+                                  <Alignment>center</Alignment>
+                                </State>
+                                <State>
+                                  <Number>1</Number>
+                                  <Text>Filtre</Text>
+                                  <Alignment>center</Alignment>
+                                </State>
+                                <Connection>
+                                  <ConfigKey>[QuickEffectRack1_[Channel<Variable name="ChanNum"/>_Stem4]],enabled</ConfigKey>
+                                  <ButtonState>LeftButton</ButtonState>
+                                </Connection>
+                              </PushButton>
+                            </Children>
+                          </WidgetGroup>
+                        </Children>
+                      </WidgetGroup>
+                    </Children>
+                    <Connection>
+                      <ConfigKey><Variable name="Group"/>,stem_count</ConfigKey>
+                      <BindProperty>visible</BindProperty>
+                    </Connection>
+                  </WidgetGroup>
+                  <WidgetGroup>
+                    <Layout>horizontal</Layout>
+                    <SizePolicy>me,me</SizePolicy>
+                    <Children>
+                      <Label>
+                        <ObjectName>ClubNoStem</ObjectName>
+                        <Size>0me,0me</Size>
+                        <Alignment>center</Alignment>
+                        <Text>Ce morceau n'a pas de stems</Text>
+                      </Label>
+                    </Children>
+                    <Connection>
+                      <ConfigKey><Variable name="Group"/>,stem_count</ConfigKey>
+                      <Transform>
+                        <Not/>
+                      </Transform>
+                      <BindProperty>visible</BindProperty>
+                    </Connection>
+                  </WidgetGroup>
+                </Children>
+              </WidgetGroup>
+            </Children>
+            <Connection>
+              <ConfigKey persist="true">[Skin],maz_pads_<Variable name="ChanNum"/></ConfigKey>
+              <Transform>
+                <IsEqual>1</IsEqual>
+              </Transform>
+              <BindProperty>visible</BindProperty>
+            </Connection>
+          </WidgetGroup>
+          <WidgetGroup>
+            <Layout>vertical</Layout>
+            <SizePolicy>me,me</SizePolicy>
+            <Children>
+              <WidgetGroup>
+                <ObjectName>ClubPadPage</ObjectName>
+                <Layout>vertical</Layout>
+                <SizePolicy>me,me</SizePolicy>
+                <Children>
+                  <WidgetGroup>
+                    <ObjectName>ClubPadRow</ObjectName>
+                    <Layout>horizontal</Layout>
+                    <SizePolicy>me,me</SizePolicy>
+                    <Children>
+                      <Template src="skins:MaZ/club/pad_lit.xml">
+                        <SetVariable name="Name">ClubPad</SetVariable>
+                        <SetVariable name="Size">50me,50me</SetVariable>
+                        <SetVariable name="Text">1/16</SetVariable>
+                        <SetVariable name="Tip">beatloop_activate</SetVariable>
+                        <SetVariable name="ConfigKey"><Variable name="Group"/>,beatlooproll_0.0625_activate</SetVariable>
+                        <SetVariable name="ConfigKeyDisp"><Variable name="Group"/>,beatlooproll_0.0625_activate</SetVariable>
+                      </Template>
+                      <Template src="skins:MaZ/club/pad_lit.xml">
+                        <SetVariable name="Name">ClubPad</SetVariable>
+                        <SetVariable name="Size">50me,50me</SetVariable>
+                        <SetVariable name="Text">1/8</SetVariable>
+                        <SetVariable name="Tip">beatloop_activate</SetVariable>
+                        <SetVariable name="ConfigKey"><Variable name="Group"/>,beatlooproll_0.125_activate</SetVariable>
+                        <SetVariable name="ConfigKeyDisp"><Variable name="Group"/>,beatlooproll_0.125_activate</SetVariable>
+                      </Template>
+                      <Template src="skins:MaZ/club/pad_lit.xml">
+                        <SetVariable name="Name">ClubPad</SetVariable>
+                        <SetVariable name="Size">50me,50me</SetVariable>
+                        <SetVariable name="Text">1/4</SetVariable>
+                        <SetVariable name="Tip">beatloop_activate</SetVariable>
+                        <SetVariable name="ConfigKey"><Variable name="Group"/>,beatlooproll_0.25_activate</SetVariable>
+                        <SetVariable name="ConfigKeyDisp"><Variable name="Group"/>,beatlooproll_0.25_activate</SetVariable>
+                      </Template>
+                      <Template src="skins:MaZ/club/pad_lit.xml">
+                        <SetVariable name="Name">ClubPad</SetVariable>
+                        <SetVariable name="Size">50me,50me</SetVariable>
+                        <SetVariable name="Text">1/2</SetVariable>
+                        <SetVariable name="Tip">beatloop_activate</SetVariable>
+                        <SetVariable name="ConfigKey"><Variable name="Group"/>,beatlooproll_0.5_activate</SetVariable>
+                        <SetVariable name="ConfigKeyDisp"><Variable name="Group"/>,beatlooproll_0.5_activate</SetVariable>
+                      </Template>
+                    </Children>
+                  </WidgetGroup>
+                  <WidgetGroup>
+                    <ObjectName>ClubPadRow</ObjectName>
+                    <Layout>horizontal</Layout>
+                    <SizePolicy>me,me</SizePolicy>
+                    <Children>
+                      <Template src="skins:MaZ/club/pad_lit.xml">
+                        <SetVariable name="Name">ClubPad</SetVariable>
+                        <SetVariable name="Size">50me,50me</SetVariable>
+                        <SetVariable name="Text">1</SetVariable>
+                        <SetVariable name="Tip">beatloop_activate</SetVariable>
+                        <SetVariable name="ConfigKey"><Variable name="Group"/>,beatlooproll_1_activate</SetVariable>
+                        <SetVariable name="ConfigKeyDisp"><Variable name="Group"/>,beatlooproll_1_activate</SetVariable>
+                      </Template>
+                      <Template src="skins:MaZ/club/pad_lit.xml">
+                        <SetVariable name="Name">ClubPad</SetVariable>
+                        <SetVariable name="Size">50me,50me</SetVariable>
+                        <SetVariable name="Text">2</SetVariable>
+                        <SetVariable name="Tip">beatloop_activate</SetVariable>
+                        <SetVariable name="ConfigKey"><Variable name="Group"/>,beatlooproll_2_activate</SetVariable>
+                        <SetVariable name="ConfigKeyDisp"><Variable name="Group"/>,beatlooproll_2_activate</SetVariable>
+                      </Template>
+                      <Template src="skins:MaZ/club/pad_lit.xml">
+                        <SetVariable name="Name">ClubPad</SetVariable>
+                        <SetVariable name="Size">50me,50me</SetVariable>
+                        <SetVariable name="Text">4</SetVariable>
+                        <SetVariable name="Tip">beatloop_activate</SetVariable>
+                        <SetVariable name="ConfigKey"><Variable name="Group"/>,beatlooproll_4_activate</SetVariable>
+                        <SetVariable name="ConfigKeyDisp"><Variable name="Group"/>,beatlooproll_4_activate</SetVariable>
+                      </Template>
+                      <Template src="skins:MaZ/club/pad_lit.xml">
+                        <SetVariable name="Name">ClubPad</SetVariable>
+                        <SetVariable name="Size">50me,50me</SetVariable>
+                        <SetVariable name="Text">8</SetVariable>
+                        <SetVariable name="Tip">beatloop_activate</SetVariable>
+                        <SetVariable name="ConfigKey"><Variable name="Group"/>,beatlooproll_8_activate</SetVariable>
+                        <SetVariable name="ConfigKeyDisp"><Variable name="Group"/>,beatlooproll_8_activate</SetVariable>
+                      </Template>
+                    </Children>
+                  </WidgetGroup>
+                </Children>
+              </WidgetGroup>
+            </Children>
+            <Connection>
+              <ConfigKey persist="true">[Skin],maz_pads_<Variable name="ChanNum"/></ConfigKey>
+              <Transform>
+                <IsEqual>2</IsEqual>
+              </Transform>
+              <BindProperty>visible</BindProperty>
+            </Connection>
+          </WidgetGroup>
+          <WidgetGroup>
+            <Layout>vertical</Layout>
+            <SizePolicy>me,me</SizePolicy>
+            <Children>
+              <WidgetGroup>
+                <ObjectName>ClubPadPage</ObjectName>
+                <Layout>vertical</Layout>
+                <SizePolicy>me,me</SizePolicy>
+                <Children>
+                  <WidgetGroup>
+                    <ObjectName>ClubPadRow</ObjectName>
+                    <Layout>horizontal</Layout>
+                    <SizePolicy>me,me</SizePolicy>
+                    <Children>
+                      <Template src="skins:MaZ/club/pad.xml">
+                        <SetVariable name="Size">50me,50me</SetVariable>
+                        <SetVariable name="Text">◀ 1</SetVariable>
+                        <SetVariable name="Tip">beatjump_backward</SetVariable>
+                        <SetVariable name="ConfigKey"><Variable name="Group"/>,beatjump_1_backward</SetVariable>
+                      </Template>
+                      <Template src="skins:MaZ/club/pad.xml">
+                        <SetVariable name="Size">50me,50me</SetVariable>
+                        <SetVariable name="Text">◀ 4</SetVariable>
+                        <SetVariable name="Tip">beatjump_backward</SetVariable>
+                        <SetVariable name="ConfigKey"><Variable name="Group"/>,beatjump_4_backward</SetVariable>
+                      </Template>
+                      <Template src="skins:MaZ/club/pad.xml">
+                        <SetVariable name="Size">50me,50me</SetVariable>
+                        <SetVariable name="Text">◀ 8</SetVariable>
+                        <SetVariable name="Tip">beatjump_backward</SetVariable>
+                        <SetVariable name="ConfigKey"><Variable name="Group"/>,beatjump_8_backward</SetVariable>
+                      </Template>
+                      <Template src="skins:MaZ/club/pad.xml">
+                        <SetVariable name="Size">50me,50me</SetVariable>
+                        <SetVariable name="Text">◀ 16</SetVariable>
+                        <SetVariable name="Tip">beatjump_backward</SetVariable>
+                        <SetVariable name="ConfigKey"><Variable name="Group"/>,beatjump_16_backward</SetVariable>
+                      </Template>
+                    </Children>
+                  </WidgetGroup>
+                  <WidgetGroup>
+                    <ObjectName>ClubPadRow</ObjectName>
+                    <Layout>horizontal</Layout>
+                    <SizePolicy>me,me</SizePolicy>
+                    <Children>
+                      <Template src="skins:MaZ/club/pad.xml">
+                        <SetVariable name="Size">50me,50me</SetVariable>
+                        <SetVariable name="Text">1 ▶</SetVariable>
+                        <SetVariable name="Tip">beatjump_forward</SetVariable>
+                        <SetVariable name="ConfigKey"><Variable name="Group"/>,beatjump_1_forward</SetVariable>
+                      </Template>
+                      <Template src="skins:MaZ/club/pad.xml">
+                        <SetVariable name="Size">50me,50me</SetVariable>
+                        <SetVariable name="Text">4 ▶</SetVariable>
+                        <SetVariable name="Tip">beatjump_forward</SetVariable>
+                        <SetVariable name="ConfigKey"><Variable name="Group"/>,beatjump_4_forward</SetVariable>
+                      </Template>
+                      <Template src="skins:MaZ/club/pad.xml">
+                        <SetVariable name="Size">50me,50me</SetVariable>
+                        <SetVariable name="Text">8 ▶</SetVariable>
+                        <SetVariable name="Tip">beatjump_forward</SetVariable>
+                        <SetVariable name="ConfigKey"><Variable name="Group"/>,beatjump_8_forward</SetVariable>
+                      </Template>
+                      <Template src="skins:MaZ/club/pad.xml">
+                        <SetVariable name="Size">50me,50me</SetVariable>
+                        <SetVariable name="Text">16 ▶</SetVariable>
+                        <SetVariable name="Tip">beatjump_forward</SetVariable>
+                        <SetVariable name="ConfigKey"><Variable name="Group"/>,beatjump_16_forward</SetVariable>
+                      </Template>
+                    </Children>
+                  </WidgetGroup>
+                </Children>
+              </WidgetGroup>
+            </Children>
+            <Connection>
+              <ConfigKey persist="true">[Skin],maz_pads_<Variable name="ChanNum"/></ConfigKey>
+              <Transform>
+                <IsEqual>3</IsEqual>
+              </Transform>
+              <BindProperty>visible</BindProperty>
+            </Connection>
+          </WidgetGroup>
+        </Children>
+      </WidgetGroup>
+      <Label>
+        <ObjectName>ClubCaption</ObjectName>
+        <Size>0me,16f</Size>
+        <Alignment>left</Alignment>
+        <Text>Boucle, en temps</Text>
+      </Label>
+      <WidgetGroup>
+        <ObjectName>ClubLoops</ObjectName>
+        <Layout>horizontal</Layout>
+        <SizePolicy>me,f</SizePolicy>
+        <Children>
+          <Template src="skins:MaZ/club/pad_lit.xml">
+            <SetVariable name="Name">ClubLoop</SetVariable>
+            <SetVariable name="Size">20me,30f</SetVariable>
+            <SetVariable name="Text">1/8</SetVariable>
+            <SetVariable name="Tip">beatloop_activate</SetVariable>
+            <SetVariable name="ConfigKey"><Variable name="Group"/>,beatloop_0.125_toggle</SetVariable>
+            <SetVariable name="ConfigKeyDisp"><Variable name="Group"/>,beatloop_0.125_enabled</SetVariable>
+          </Template>
+          <Template src="skins:MaZ/club/pad_lit.xml">
+            <SetVariable name="Name">ClubLoop</SetVariable>
+            <SetVariable name="Size">20me,30f</SetVariable>
+            <SetVariable name="Text">1/4</SetVariable>
+            <SetVariable name="Tip">beatloop_activate</SetVariable>
+            <SetVariable name="ConfigKey"><Variable name="Group"/>,beatloop_0.25_toggle</SetVariable>
+            <SetVariable name="ConfigKeyDisp"><Variable name="Group"/>,beatloop_0.25_enabled</SetVariable>
+          </Template>
+          <Template src="skins:MaZ/club/pad_lit.xml">
+            <SetVariable name="Name">ClubLoop</SetVariable>
+            <SetVariable name="Size">20me,30f</SetVariable>
+            <SetVariable name="Text">1/2</SetVariable>
+            <SetVariable name="Tip">beatloop_activate</SetVariable>
+            <SetVariable name="ConfigKey"><Variable name="Group"/>,beatloop_0.5_toggle</SetVariable>
+            <SetVariable name="ConfigKeyDisp"><Variable name="Group"/>,beatloop_0.5_enabled</SetVariable>
+          </Template>
+          <Template src="skins:MaZ/club/pad_lit.xml">
+            <SetVariable name="Name">ClubLoop</SetVariable>
+            <SetVariable name="Size">20me,30f</SetVariable>
+            <SetVariable name="Text">1</SetVariable>
+            <SetVariable name="Tip">beatloop_activate</SetVariable>
+            <SetVariable name="ConfigKey"><Variable name="Group"/>,beatloop_1_toggle</SetVariable>
+            <SetVariable name="ConfigKeyDisp"><Variable name="Group"/>,beatloop_1_enabled</SetVariable>
+          </Template>
+          <Template src="skins:MaZ/club/pad_lit.xml">
+            <SetVariable name="Name">ClubLoop</SetVariable>
+            <SetVariable name="Size">20me,30f</SetVariable>
+            <SetVariable name="Text">2</SetVariable>
+            <SetVariable name="Tip">beatloop_activate</SetVariable>
+            <SetVariable name="ConfigKey"><Variable name="Group"/>,beatloop_2_toggle</SetVariable>
+            <SetVariable name="ConfigKeyDisp"><Variable name="Group"/>,beatloop_2_enabled</SetVariable>
+          </Template>
+          <Template src="skins:MaZ/club/pad_lit.xml">
+            <SetVariable name="Name">ClubLoop</SetVariable>
+            <SetVariable name="Size">20me,30f</SetVariable>
+            <SetVariable name="Text">4</SetVariable>
+            <SetVariable name="Tip">beatloop_activate</SetVariable>
+            <SetVariable name="ConfigKey"><Variable name="Group"/>,beatloop_4_toggle</SetVariable>
+            <SetVariable name="ConfigKeyDisp"><Variable name="Group"/>,beatloop_4_enabled</SetVariable>
+          </Template>
+          <Template src="skins:MaZ/club/pad_lit.xml">
+            <SetVariable name="Name">ClubLoop</SetVariable>
+            <SetVariable name="Size">20me,30f</SetVariable>
+            <SetVariable name="Text">8</SetVariable>
+            <SetVariable name="Tip">beatloop_activate</SetVariable>
+            <SetVariable name="ConfigKey"><Variable name="Group"/>,beatloop_8_toggle</SetVariable>
+            <SetVariable name="ConfigKeyDisp"><Variable name="Group"/>,beatloop_8_enabled</SetVariable>
+          </Template>
+          <Template src="skins:MaZ/club/pad_lit.xml">
+            <SetVariable name="Name">ClubLoop</SetVariable>
+            <SetVariable name="Size">20me,30f</SetVariable>
+            <SetVariable name="Text">16</SetVariable>
+            <SetVariable name="Tip">beatloop_activate</SetVariable>
+            <SetVariable name="ConfigKey"><Variable name="Group"/>,beatloop_16_toggle</SetVariable>
+            <SetVariable name="ConfigKeyDisp"><Variable name="Group"/>,beatloop_16_enabled</SetVariable>
+          </Template>
+        </Children>
+      </WidgetGroup>
+      <WidgetGroup>
+        <ObjectName>ClubLoopEdit</ObjectName>
+        <Layout>horizontal</Layout>
+        <SizePolicy>me,f</SizePolicy>
+        <Children>
+          <Template src="skins:MaZ/club/pad_small.xml">
+            <SetVariable name="Size">20me,24f</SetVariable>
+            <SetVariable name="Name">ClubLoopSmall</SetVariable>
+            <SetVariable name="Text">Entrée</SetVariable>
+            <SetVariable name="Tip">loop_in</SetVariable>
+            <SetVariable name="ConfigKey"><Variable name="Group"/>,loop_in</SetVariable>
+          </Template>
+          <Template src="skins:MaZ/club/pad_small.xml">
+            <SetVariable name="Size">20me,24f</SetVariable>
+            <SetVariable name="Text">Sortie</SetVariable>
+            <SetVariable name="Tip">loop_out</SetVariable>
+            <SetVariable name="ConfigKey"><Variable name="Group"/>,loop_out</SetVariable>
+          </Template>
+          <Template src="skins:MaZ/club/pad_lit.xml">
+            <SetVariable name="Name">ClubLoop</SetVariable>
+            <SetVariable name="Size">20me,24f</SetVariable>
+            <SetVariable name="Text">Boucle</SetVariable>
+            <SetVariable name="Tip">reloop_toggle</SetVariable>
+            <SetVariable name="ConfigKey"><Variable name="Group"/>,reloop_toggle</SetVariable>
+            <SetVariable name="ConfigKeyDisp"><Variable name="Group"/>,loop_enabled</SetVariable>
+          </Template>
+          <Template src="skins:MaZ/club/pad_small.xml">
+            <SetVariable name="Size">20me,24f</SetVariable>
+            <SetVariable name="Text">÷ 2</SetVariable>
+            <SetVariable name="Tip">loop_halve</SetVariable>
+            <SetVariable name="ConfigKey"><Variable name="Group"/>,loop_halve</SetVariable>
+          </Template>
+          <Template src="skins:MaZ/club/pad_small.xml">
+            <SetVariable name="Size">20me,24f</SetVariable>
+            <SetVariable name="Text">× 2</SetVariable>
+            <SetVariable name="Tip">loop_double</SetVariable>
+            <SetVariable name="ConfigKey"><Variable name="Group"/>,loop_double</SetVariable>
+          </Template>
+        </Children>
+      </WidgetGroup>
+      <WidgetGroup>
+        <ObjectName>ClubFxRow</ObjectName>
+        <Layout>horizontal</Layout>
+        <SizePolicy>me,f</SizePolicy>
+        <Children>
+          <Template src="skins:MaZ/fx/assign_buttons.xml">
+            <SetVariable name="Type">deck</SetVariable>
+          </Template>
+          <WidgetGroup>
+            <Size>0me,1min</Size>
+          </WidgetGroup>
+          <Template src="skins:MaZ/decks/vinyl_controls.xml"/>
+        </Children>
+      </WidgetGroup>
+    </Children>
+  </WidgetGroup>
+</Template>

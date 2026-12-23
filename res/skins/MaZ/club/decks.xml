@@ -1,0 +1,72 @@
+<!--
+Platine 1, ondes, platine 2, puis console. Les platines 3 et 4 gardent la présentation LateNight
+-->
+<Template>
+  <WidgetGroup>
+    <ObjectName>ClubDecks</ObjectName>
+    <Layout>vertical</Layout>
+    <SizePolicy>me,max</SizePolicy>
+    <Children>
+      <WidgetGroup>
+        <Layout>horizontal</Layout>
+        <SizePolicy>me,f</SizePolicy>
+        <Children>
+          <Template src="skins:MaZ/club/deck_left.xml">
+            <SetVariable name="ChanNum">1</SetVariable>
+            <SetVariable name="DeckColor">#FF1478</SetVariable>
+            <SetVariable name="DeckStart">#FF1478</SetVariable>
+            <SetVariable name="DeckEnd">#FF7A00</SetVariable>
+          </Template>
+          <WidgetGroup>
+            <Layout>horizontal</Layout>
+            <MaximumSize>160,</MaximumSize>
+            <SizePolicy>me,me</SizePolicy>
+            <Children>
+              <Template src="skins:MaZ/club/waves_3.xml"/>
+            </Children>
+            <Connection>
+              <ConfigKey>[Skin],show_4decks</ConfigKey>
+              <BindProperty>visible</BindProperty>
+            </Connection>
+          </WidgetGroup>
+          <Template src="skins:MaZ/club/waves.xml"/>
+          <WidgetGroup>
+            <Layout>horizontal</Layout>
+            <MaximumSize>160,</MaximumSize>
+            <SizePolicy>me,me</SizePolicy>
+            <Children>
+              <Template src="skins:MaZ/club/waves_4.xml"/>
+            </Children>
+            <Connection>
+              <ConfigKey>[Skin],show_4decks</ConfigKey>
+              <BindProperty>visible</BindProperty>
+            </Connection>
+          </WidgetGroup>
+          <Template src="skins:MaZ/club/deck_right.xml">
+            <SetVariable name="ChanNum">2</SetVariable>
+            <SetVariable name="DeckColor">#FF7A00</SetVariable>
+            <SetVariable name="DeckStart">#FF7A00</SetVariable>
+            <SetVariable name="DeckEnd">#FFC446</SetVariable>
+          </Template>
+        </Children>
+      </WidgetGroup>
+      <WidgetGroup>
+        <Layout>horizontal</Layout>
+        <SizePolicy>me,max</SizePolicy>
+        <Children>
+          <SingletonContainer>
+            <ObjectName>Deck3_Src</ObjectName>
+          </SingletonContainer>
+          <SingletonContainer>
+            <ObjectName>Deck4_Src</ObjectName>
+          </SingletonContainer>
+        </Children>
+        <Connection>
+          <ConfigKey>[Skin],show_4decks</ConfigKey>
+          <BindProperty>visible</BindProperty>
+        </Connection>
+      </WidgetGroup>
+      <Template src="skins:MaZ/club/mixer.xml"/>
+    </Children>
+  </WidgetGroup>
+</Template>

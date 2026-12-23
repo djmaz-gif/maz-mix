@@ -79,11 +79,11 @@ void Engine::preprocess() {
 void Engine::resize(int w, int h) {
     m_matrix.setToIdentity();
     m_matrix.ortho(QRectF(0.0f, 0.0f, w, h));
-    // TODO
-    // if (waveformRenderer->getOrientation() == Qt::Vertical) {
-    //    matrix.rotate(90.f, 0.0f, 0.0f, 1.0f);
-    //    matrix.translate(0.f, -waveformRenderer->getWidth() * ratio, 0.f);
-    //}
+    if (m_vertical) {
+        // (x, y) => (w - y, x)
+        m_matrix.rotate(90.f, 0.f, 0.f, 1.f);
+        m_matrix.translate(0.f, static_cast<float>(-w), 0.f);
+    }
 
     if (m_pRootNode) {
         resize(m_pRootNode.get(), w, h);

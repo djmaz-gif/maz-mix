@@ -1,0 +1,21 @@
+<!--
+Pad momentané. Variables : Size, Text, Tip, ConfigKey
+-->
+<Template>
+  <PushButton>
+    <TooltipId><Variable name="Tip"/></TooltipId>
+    <ObjectName>ClubPad</ObjectName>
+    <Size><Variable name="Size"/></Size>
+    <NumberStates>1</NumberStates>
+    <RightClickIsPushButton>false</RightClickIsPushButton>
+    <State>
+      <Number>0</Number>
+      <Text><Variable name="Text"/></Text>
+      <Alignment>center</Alignment>
+    </State>
+    <Connection>
+      <ConfigKey><Variable name="ConfigKey"/></ConfigKey>
+      <ButtonState>LeftButton</ButtonState>
+    </Connection>
+  </PushButton>
+</Template>

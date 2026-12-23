@@ -253,7 +253,7 @@ WSearchLineEdit {
 
 
 #FxParametersFocusBg {
-  border: 1px solid #57198e;
+  border: 1px solid #C2125F;
   background-color: rgba(0,0,1,50);
 }
 
@@ -1332,11 +1332,11 @@ WEffectChainPresetSelector:!editable:on,
   #DeckMini4 #ArtistTextSmall,
   #DeckMini4 #BpmTextSmall,
   #DeckMini4 #KeyTextSmall {
-  color: #a55fe3;
+  color: #FF5C9F;
   }
   #Deck3 WStarRating, #DeckCompact3 WStarRating,
   #Deck4 WStarRating, #DeckCompact4 WStarRating {
-    color: #7e24cc;
+    color: #FF1478;
   }
 
 /* Grey for FxUnit labels */
@@ -1357,11 +1357,11 @@ WEffectChainPresetSelector:!editable:on,
   }
 #FxUnit3 #FxUnitLabel[highlight="1"],
 #FxUnit4 #FxUnitLabel[highlight="1"] {
-  color: #4f0292;
+  color: #C2125F;
   }
   #FxUnit3 #FxUnitControllerInputIndicator[highlight="1"],
   #FxUnit4 #FxUnitControllerInputIndicator[highlight="1"] {
-    background-color: #4f0292;
+    background-color: #C2125F;
   }
 
 #MainMenu,
@@ -1748,12 +1748,12 @@ WBeatSpinBox::up-button:pressed,
 WBeatSpinBox::down-button:pressed,
 #spinBoxTransition::up-button:pressed,
 #spinBoxTransition::down-button:pressed {
-  background-color: #57198e;
+  background-color: #C2125F;
   }
   /* Dim blue for assign buttons Fx34 */
   #FxAssignButton3[displayValue="1"],
   #FxAssignButton4[displayValue="1"] {
-    background-color: #471474;
+    background-color: #4A1236;
   }
 
 WPushButton#FxSuperLinkButton[value="0"],
@@ -1800,14 +1800,14 @@ WPushButton#FxSuperLinkInvertButton[displayValue="0"] {
 /* Blue for Fx3 / Fx4 */
 #FxUnit3 #FxSuperLinkButton[value="1"],
 #FxUnit4 #FxSuperLinkButton[value="1"] {
-  background-color: #471474;
+  background-color: #4A1236;
   }
 #FxUnit3 #FxSuperLinkButton[value="2"],
 #FxUnit4 #FxSuperLinkButton[value="2"] {  /*
   a simple way to achieve a partitioning in thirds  */
   background-color: qlineargradient(x1: 0, y1: 0, x2: 1, y2: 0,
-    stop: 0 #471474,
-    stop: 0.33 #471474,
+    stop: 0 #4A1236,
+    stop: 0.33 #4A1236,
     stop: 0.34 #252e43,
     stop: 1 #252e43);
   }
@@ -1816,18 +1816,18 @@ WPushButton#FxSuperLinkInvertButton[displayValue="0"] {
   background-color: qlineargradient(x1: 0, y1: 0, x2: 1, y2: 0,
     stop: 0 #252e43,
     stop: 0.66 #252e43,
-    stop: 0.67 #471474,
-    stop: 1 #471474);
+    stop: 0.67 #4A1236,
+    stop: 1 #4A1236);
   }
 #FxUnit3 #FxSuperLinkButton[value="4"],
 #FxUnit4 #FxSuperLinkButton[value="4"] {
   background-color: qlineargradient(x1: 0, y1: 0, x2: 1, y2: 0,
-    stop: 0 #471474,
-    stop: 0.330000 #471474,
+    stop: 0 #4A1236,
+    stop: 0.330000 #4A1236,
     stop: 0.340000 #252e43,
     stop: 0.660000 #252e43,
-    stop: 0.670000 #471474,
-    stop: 1 #471474);
+    stop: 0.670000 #4A1236,
+    stop: 1 #4A1236);
   }
 
 /* Yellow */
@@ -1838,7 +1838,7 @@ WPushButton#VinylStatus[displayValue="2"] {  /* blinks when the needle reaches t
 }
 
 #SpecialCueButton[value="1"] {
-  background-color: #5d1b97;
+  background-color: #E00E68;
 }
 
 /* pink for error / failure / warning */
@@ -2662,7 +2662,7 @@ WLibrarySidebar {
    > See src/library/coverartdelegate.cpp: "option.palette.highlightedText().color();" */
   selection-color: #fff;
   /* background of Color delegate in selected row */
-  selection-background-color: #401269;
+  selection-background-color: #3A1530;
 }
 WLibrarySidebar {
   outline: none;
@@ -2678,7 +2678,7 @@ WTrackTableView::item:selected,
    color: #fff;*/
   /* This is not required for painting the background,
      but it is for applying the focus outline. */
-  background-color: #401269;
+  background-color: #3A1530;
   }
   /* Highlight currentIndex which can be moved with Ctrl + arrow keys */
   WTrackTableView::item:!selected:focus {
@@ -2702,7 +2702,7 @@ WLibrarySidebar[dragHover="true"]::item:hover {
 WTrackTableView:focus,
 WLibrarySidebar:focus,
 WLibraryTextBrowser:focus {
-  border: 1px solid #57198e;
+  border: 1px solid #C2125F;
 }
 
 WLibrarySidebar {
@@ -2739,7 +2739,7 @@ WTrackPropertyEditor {
   color: #dee0e5;
   selection-color: #000;
   selection-background-color: #caced6;
-  border: 1px solid #57198e;
+  border: 1px solid #C2125F;
   border-radius: 0px;
   }
 
@@ -2943,7 +2943,7 @@ WSearchLineEdit {
   }
   WSearchLineEdit:focus {
     padding: 1px;
-    border: 2px solid #57198e;
+    border: 2px solid #C2125F;
     border-radius: 0px;
   }
   WSearchLineEdit:disabled {
@@ -3040,7 +3040,7 @@ WLibrarySidebar::branch:closed:has-children:has-siblings:!selected {
   WLibrarySidebar::branch:closed:has-children:has-siblings:selected {
     border-image: none;
     image: url(skins:MaZ/maz/style/library_branch_closed_selected.svg);
-    background-color: #401269;
+    background-color: #3A1530;
   }
 /* open */
 WLibrarySidebar::branch:open:has-children:!has-siblings,
@@ -3053,7 +3053,7 @@ WLibrarySidebar::branch:open:has-children:has-siblings {
   WLibrarySidebar::branch:open:has-children:has-siblings:selected {
     border-image: none;
     image: url(skins:MaZ/maz/style/library_branch_open_selected.svg);
-    background-color: #401269;
+    background-color: #3A1530;
     }
   /* space left of selected child item */
   WLibrarySidebar::branch:closed:!has-children:!has-siblings:selected,
@@ -3164,7 +3164,7 @@ WSearchLineEdit::item:selected,
 #SkinSettingsNumToggleHeader[hover="true"],
 #SkinSettingsMixerToggle[hover="true"],
 #SkinSettingsLabelButton[hover="true"] {
-  background-color: #401269;
+  background-color: #3A1530;
   border-radius: 1px;
   color: #fff;
   /* remove OS focus indicator */
@@ -3174,7 +3174,7 @@ WSearchLineEdit::item:selected,
   WEffectChainPresetSelector QAbstractItemView,
   WSearchLineEdit QAbstractItemView {
     selection-color: #fff;
-    selection-background-color: #401269;
+    selection-background-color: #3A1530;
     border-radius: 1px;
     border: 0px;
     outline: none;
@@ -3298,3 +3298,232 @@ WSearchLineEdit::indicator:unchecked:selected {
 }
 /************** common styles for WEffectSelector ******************************
 *************** QSpinBox, QMenu, QToolTip *************************************/
+
+
+/************** MaZ Mix : style club ******************************************
+   Couleurs et polices de La Bonne Playlist.
+   Fond #0D111B  panneaux #111725 #151B2A  lignes #1C2335 #28314A #333D55
+   Texte #F4F5F8 #9AA3B5  rose #FF1478  orange #FF7A00  doré #FFC446 */
+
+/* ---- barre du haut ---- */
+#ToolBar, #ToolBar[highlight="0"], #ToolBar[highlight="1"] {
+  background: #111725;
+  border: 0px;
+  border-bottom: 1px solid #1C2335;
+  padding: 6px 8px;
+}
+#ToolbarLogo {
+  image: url(skins:MaZ/maz/style/mixxx_logo.svg) no-repeat left center;
+}
+#ToolBar WPushButton#GuiToggleButton,
+#ToolBar WPushButton#SkinSettingsToggle {
+  font-family: "Barlow Condensed";
+  font-weight: 600;
+  font-size: 15px;
+  text-transform: none;
+  border: 1px solid #28314A;
+  border-image: none;
+  border-radius: 6px;
+  margin: 0px 2px;
+  color: #9AA3B5;
+  background: #151B2A;
+}
+#ToolBar WPushButton#GuiToggleButton[displayValue="1"],
+#ToolBar WPushButton#SkinSettingsToggle[displayValue="1"] {
+  color: #F4F5F8;
+  background: #3A1530;
+  border-color: #FF1478;
+}
+#ToolBar WTime {
+  font-family: "Barlow Condensed";
+  font-weight: 600;
+  font-size: 18px;
+  color: #F4F5F8;
+}
+
+/* ---- platines ---- */
+#DecksMixerContainer, #ClubDecks {
+  background: #0D111B;
+  border: 0px;
+}
+#ClubDeck1, #ClubDeck2 {
+  background: #0D111B;
+}
+#ClubHead {
+  background: #111725;
+  border-bottom: 1px solid #1C2335;
+  padding: 5px 8px;
+}
+#ClubNumber1, #ClubNumber2 {
+  font-family: "Barlow Condensed";
+  font-weight: bold;
+  font-size: 30px;
+  color: #FFFFFF;
+  border-radius: 6px;
+}
+#ClubNumber1 { background: #E00E68; }
+#ClubNumber2 { background: #CC4400; }
+#ClubTitle {
+  font-family: "Barlow Condensed";
+  font-weight: bold;
+  font-size: 25px;
+  color: #F4F5F8;
+}
+#ClubArtist {
+  font-family: "Barlow";
+  font-weight: normal;
+  font-size: 14px;
+  color: #9AA3B5;
+}
+WKey#ClubKey {
+  font-family: "Barlow Condensed";
+  font-weight: bold;
+  font-size: 18px;
+  color: #0D111B;
+  background: #FFC446;
+  border-radius: 5px;
+}
+#ClubTime {
+  font-family: "Barlow Condensed";
+  font-weight: 600;
+  font-size: 22px;
+  color: #F4F5F8;
+}
+#ClubBody {
+  padding: 8px;
+  qproperty-layoutSpacing: 10;
+}
+
+/* ---- boutons communs ---- */
+#ClubTab, #ClubPad, #ClubPadStem, #ClubPadFx, #ClubHotcue, #ClubLoop,
+#ClubOption, #ClubCue, #ClubPlay, #ClubSync, #ClubNudge, #ClubPfl {
+  font-family: "Barlow Condensed";
+  font-weight: 600;
+  font-size: 16px;
+  color: #F4F5F8;
+  background: #1C2335;
+  border: 1px solid #28314A;
+  border-radius: 5px;
+  margin: 2px;
+}
+#ClubPad[pressed="true"], #ClubLoop[pressed="true"], #ClubNudge[pressed="true"] {
+  background: #333D55;
+}
+#ClubPads { qproperty-layoutSpacing: 1; }
+#ClubTab {
+  color: #9AA3B5;
+  background: transparent;
+  border: 0px;
+  border-bottom: 3px solid #28314A;
+  border-radius: 0px;
+}
+#ClubTab[displayValue="1"] { color: #F4F5F8; }
+#ClubDeck1 #ClubTab[displayValue="1"] { border-bottom-color: #FF1478; }
+#ClubDeck2 #ClubTab[displayValue="1"] { border-bottom-color: #FF7A00; }
+
+#ClubPad { font-size: 18px; }
+#ClubHotcue { color: #9AA3B5; font-size: 15px; }
+#ClubHotcue[displayValue="1"], #ClubHotcue[displayValue="2"] { border-color: transparent; }
+#ClubHotcue[displayValue="1"][light="true"], #ClubHotcue[displayValue="2"][light="true"] { color: #0D111B; }
+#ClubHotcue[displayValue="1"][dark="true"], #ClubHotcue[displayValue="2"][dark="true"] { color: #FFFFFF; }
+#ClubPadStem[displayValue="0"] { color: #9AA3B5; }
+#ClubPadStem[displayValue="1"], #ClubPadFx[displayValue="1"] {
+  background: #C2125F;
+  border-color: #FF1478;
+}
+#ClubDeck2 #ClubPadStem[displayValue="1"], #ClubDeck2 #ClubPadFx[displayValue="1"] {
+  background: #CC4400;
+  border-color: #FF7A00;
+}
+#ClubNoStem, #ClubCaption {
+  font-family: "Barlow";
+  font-size: 13px;
+  color: #9AA3B5;
+}
+#ClubCaption { padding-left: 3px; }
+#ClubLoop { font-size: 15px; }
+#ClubDeck1 #ClubLoop[displayValue="1"], #ClubDeck1 #ClubPad[displayValue="1"] { background: #C2125F; border-color: #FF1478; }
+#ClubDeck2 #ClubLoop[displayValue="1"], #ClubDeck2 #ClubPad[displayValue="1"] { background: #CC4400; border-color: #FF7A00; }
+
+/* ---- platine ---- */
+#ClubPlatter {
+  font-family: "Barlow Condensed";
+}
+#ClubOption { font-size: 13px; color: #9AA3B5; background: transparent; }
+#ClubOption[displayValue="1"] { color: #FFC446; border-color: #FFC446; }
+#ClubCue, #ClubPlay, #ClubSync { font-size: 19px; border-radius: 6px; }
+#ClubCue { border: 2px solid #FF7A00; color: #FF7A00; }
+#ClubCue[displayValue="1"], #ClubCue[pressed="true"] { background: #CC4400; color: #FFFFFF; }
+#ClubPlay { image: url(skins:MaZ/club/img/play.svg) no-repeat center center; }
+#ClubPlay[displayValue="1"] {
+  image: url(skins:MaZ/club/img/pause.svg) no-repeat center center;
+  background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 #E00E68, stop:1 #CC4400);
+  border-color: transparent;
+}
+#ClubSync[displayValue="1"] { background: #FFC446; border-color: #FFC446; color: #0D111B; }
+
+/* ---- ondes ---- */
+#ClubWaves {
+  background: #080B13;
+  border-left: 1px solid #1C2335;
+  border-right: 1px solid #1C2335;
+}
+#ClubWave1, #ClubWave3, #ClubWave4 { border-right: 2px solid #0D111B; }
+
+/* ---- console ---- */
+#ClubMixer {
+  background: #111725;
+  border-top: 1px solid #1C2335;
+  border-bottom: 1px solid #1C2335;
+  padding: 5px 8px;
+}
+#ClubKnobLabel, #ClubKill, #ClubFilter {
+  font-family: "Barlow";
+  font-size: 12px;
+  color: #9AA3B5;
+  background: transparent;
+  border: 0px;
+  border-radius: 3px;
+}
+#ClubKill[displayValue="1"] { color: #FFFFFF; background: #C2125F; }
+#ClubFilter[displayValue="1"] { color: #F4F5F8; }
+#ClubPfl { font-size: 14px; color: #9AA3B5; }
+#ClubPfl[displayValue="1"] { color: #0D111B; background: #FFC446; border-color: #FFC446; }
+
+/* ---- bibliothèque ---- */
+WTrackTableView, WLibrarySidebar, WLibraryTextBrowser {
+  font-family: "Barlow";
+  background-color: #0D111B;
+  alternate-background-color: #111725;
+  color: #F4F5F8;
+}
+WTrackTableViewHeader, WTrackTableViewHeader::section {
+  font-family: "Barlow Condensed";
+  font-weight: 600;
+  color: #9AA3B5;
+  background: #151B2A;
+}
+
+#ToolBar #LatencyLabel {
+  font-family: "Barlow";
+  font-size: 9px;
+  color: #9AA3B5;
+}
+#ClubFxRow WPushButton {
+  font-family: "Barlow Condensed";
+  font-weight: 600;
+  font-size: 13px;
+  color: #9AA3B5;
+  background: transparent;
+  border: 1px solid #28314A;
+  border-image: none;
+  border-radius: 4px;
+}
+#ClubFxRow WPushButton[displayValue="1"] {
+  color: #FFC446;
+  border-color: #FFC446;
+}
+#ClubLoopEdit #ClubLoop {
+  font-size: 14px;
+  margin: 2px 1px;
+}

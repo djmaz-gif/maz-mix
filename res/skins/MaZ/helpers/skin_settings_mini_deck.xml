@@ -14,14 +14,14 @@ Description:
       <!-- Spinny -->
       <Template src="skins:MaZ/helpers/skin_settings_button_2state.xml">
         <SetVariable name="TooltipId">show_spinny</SetVariable>
-        <SetVariable name="Text">Spinny</SetVariable>
+        <SetVariable name="Text">Disque</SetVariable>
         <SetVariable name="Setting">[Skin],show_spinnies</SetVariable>
       </Template>
 
       <!-- Cover Art -->
       <Template src="skins:MaZ/helpers/skin_settings_button_2state.xml">
         <SetVariable name="TooltipId">show_coverart</SetVariable>
-        <SetVariable name="Text">Cover Art</SetVariable>
+        <SetVariable name="Text">Pochette</SetVariable>
         <SetVariable name="Setting">[Skin],show_coverart</SetVariable>
       </Template>
 

@@ -49,8 +49,15 @@ class SoundManagerConfig {
 
     static constexpr auto kMaxAudioBufferSizeIndex =
             static_cast<unsigned int>(AudioBufferSizeIndex::Size80xms);
+#ifdef __APPLE__
+    // MaZ Mix : environ 5 ms par défaut sur Mac (CoreAudio), pour le scratch
+    // au vinyle timecode. Ailleurs, la valeur de Mixxx évite les craquements.
+    static constexpr auto kDefaultAudioBufferSizeIndex =
+            static_cast<unsigned int>(AudioBufferSizeIndex::Size5xms);
+#else
     static constexpr auto kDefaultAudioBufferSizeIndex =
             static_cast<unsigned int>(AudioBufferSizeIndex::Size20xms);
+#endif
 
     static const QString kDefaultAPI;
     static const QString kEmptyComboBox;

@@ -1,0 +1,65 @@
+<!--
+Correcteur. Un clic sur le nom coupe la bande. Variables : Text, EqRange, EqParameter, KnobColor
+-->
+<Template>
+  <WidgetGroup>
+    <ObjectName>ClubKnob</ObjectName>
+    <Layout>vertical</Layout>
+    <Size>52f,62f</Size>
+    <Children>
+      <WidgetGroup>
+        <Layout>horizontal</Layout>
+        <SizePolicy>me,f</SizePolicy>
+        <Children>
+          <WidgetGroup>
+            <Size>0me,1min</Size>
+          </WidgetGroup>
+          <EffectParameterKnobComposed>
+            <TooltipId>filter<Variable name="EqRange"/></TooltipId>
+            <Size>44f,44f</Size>
+            <Knob>skins:MaZ/club/img/knob_line.svg</Knob>
+            <BackPath>skins:MaZ/club/img/knob.svg</BackPath>
+            <MinAngle>-130</MinAngle>
+            <MaxAngle>130</MaxAngle>
+            <ArcRadius>18</ArcRadius>
+            <ArcThickness>3</ArcThickness>
+            <ArcBgThickness>3</ArcBgThickness>
+            <ArcBgColor>#28314A</ArcBgColor>
+            <ArcColor><Variable name="KnobColor"/></ArcColor>
+            <ArcRoundCaps>true</ArcRoundCaps>
+            <EffectUnitGroup>[EqualizerRack1_<Variable name="Group"/>]</EffectUnitGroup>
+            <Effect>1</Effect>
+            <EffectParameter><Variable name="EqParameter"/></EffectParameter>
+            <Connection>
+              <ConfigKey>[EqualizerRack1_<Variable name="Group"/>_Effect1],parameter<Variable name="EqParameter"/></ConfigKey>
+            </Connection>
+          </EffectParameterKnobComposed>
+          <WidgetGroup>
+            <Size>0me,1min</Size>
+          </WidgetGroup>
+        </Children>
+      </WidgetGroup>
+      <PushButton>
+        <TooltipId>filter<Variable name="EqRange"/>Kill</TooltipId>
+        <ObjectName>ClubKill</ObjectName>
+        <Size>52f,16f</Size>
+        <NumberStates>2</NumberStates>
+        <RightClickIsPushButton>false</RightClickIsPushButton>
+        <State>
+          <Number>0</Number>
+          <Text><Variable name="Text"/></Text>
+          <Alignment>center</Alignment>
+        </State>
+        <State>
+          <Number>1</Number>
+          <Text><Variable name="Text"/></Text>
+          <Alignment>center</Alignment>
+        </State>
+        <Connection>
+          <ConfigKey>[EqualizerRack1_<Variable name="Group"/>_Effect1],button_parameter<Variable name="EqParameter"/></ConfigKey>
+          <ButtonState>LeftButton</ButtonState>
+        </Connection>
+      </PushButton>
+    </Children>
+  </WidgetGroup>
+</Template>

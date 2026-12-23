@@ -2,7 +2,7 @@
   <defs>
     <linearGradient id="g" x1="74.993" x2="13.486" y1="-.1462" y2="88.767" gradientTransform="matrix(.199129 0 0 .20002 56.0134 3.08735)" gradientUnits="userSpaceOnUse">
       <stop stop-color="#dc125f" offset=".478"/>
-      <stop stop-color="#701abc" offset="1"/>
+      <stop stop-color="#bc1a66" offset="1"/>
     </linearGradient>
     <linearGradient id="f" x1="74.998" x2="13.488" y1="-.1501" y2="88.767" gradientTransform="matrix(.199129 0 0 .20002 31.6365 3.08735)" gradientUnits="userSpaceOnUse">
       <stop stop-color="#381f21" offset="0"/>
@@ -18,7 +18,7 @@
       <stop stop-color="#f7921e" offset="1"/>
     </linearGradient>
     <linearGradient id="e" x1="74.992" x2="13.485" y1="-.1471" y2="88.766" gradientTransform="matrix(.199129 0 0 .20002 43.8263 3.08735)" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#190e1e" offset="0"/>
+      <stop stop-color="#1e0e15" offset="0"/>
       <stop stop-color="#221426" offset=".0231"/>
       <stop stop-color="#492344" offset=".1446"/>
       <stop stop-color="#662859" offset=".2552"/>

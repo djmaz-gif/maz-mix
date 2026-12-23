@@ -212,6 +212,7 @@ void WaveformWidget::resizeGL(int w, int h) {
     // must resize the renderer first, before updating the rendergraph
     WaveformWidgetRenderer::resizeRenderer(
             w, h, static_cast<float>(framebufferDevicePixelRatio));
+    m_pEngine->setVertical(getOrientation() == Qt::Vertical);
     m_pEngine->resize(w, h);
 }
 

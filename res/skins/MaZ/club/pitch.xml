@@ -1,0 +1,76 @@
+<!--
+Curseur de pitch. Variable : Group
+-->
+<Template>
+  <WidgetGroup>
+    <ObjectName>ClubPitchBox</ObjectName>
+    <Layout>vertical</Layout>
+    <Size>34f,0me</Size>
+    <SizePolicy>f,me</SizePolicy>
+    <Children>
+      <PushButton>
+        <TooltipId>rate_perm_up_rate_perm_up_small</TooltipId>
+        <ObjectName>ClubNudge</ObjectName>
+        <Size>34f,24f</Size>
+        <NumberStates>1</NumberStates>
+        <RightClickIsPushButton>true</RightClickIsPushButton>
+        <State>
+          <Number>0</Number>
+          <Text>+</Text>
+          <Alignment>center</Alignment>
+        </State>
+        <Connection>
+          <ConfigKey><Variable name="Group"/>,rate_perm_up</ConfigKey>
+          <ButtonState>LeftButton</ButtonState>
+        </Connection>
+        <Connection>
+          <ConfigKey><Variable name="Group"/>,rate_perm_up_small</ConfigKey>
+          <ButtonState>RightButton</ButtonState>
+        </Connection>
+      </PushButton>
+      <WidgetGroup>
+        <Size>1min,0me</Size>
+      </WidgetGroup>
+      <SliderComposed>
+        <ObjectName>ClubPitch</ObjectName>
+        <TooltipId>rate</TooltipId>
+        <Size>34f,190f</Size>
+        <Handle scalemode="STRETCH_ASPECT">skins:MaZ/club/img/pitch_handle.svg</Handle>
+        <Slider scalemode="STRETCH">skins:MaZ/club/img/pitch_groove.svg</Slider>
+        <Horizontal>false</Horizontal>
+        <BarWidth>3</BarWidth>
+        <BarMargins>12,12</BarMargins>
+        <BarColor><Variable name="DeckColor"/></BarColor>
+        <BarRoundCaps>true</BarRoundCaps>
+        <BarAxisPos>17.0</BarAxisPos>
+        <BarUnipolar>false</BarUnipolar>
+        <Connection>
+          <ConfigKey><Variable name="Group"/>,rate</ConfigKey>
+        </Connection>
+      </SliderComposed>
+      <WidgetGroup>
+        <Size>1min,0me</Size>
+      </WidgetGroup>
+      <PushButton>
+        <TooltipId>rate_perm_down_rate_perm_down_small</TooltipId>
+        <ObjectName>ClubNudge</ObjectName>
+        <Size>34f,24f</Size>
+        <NumberStates>1</NumberStates>
+        <RightClickIsPushButton>true</RightClickIsPushButton>
+        <State>
+          <Number>0</Number>
+          <Text>−</Text>
+          <Alignment>center</Alignment>
+        </State>
+        <Connection>
+          <ConfigKey><Variable name="Group"/>,rate_perm_down</ConfigKey>
+          <ButtonState>LeftButton</ButtonState>
+        </Connection>
+        <Connection>
+          <ConfigKey><Variable name="Group"/>,rate_perm_down_small</ConfigKey>
+          <ButtonState>RightButton</ButtonState>
+        </Connection>
+      </PushButton>
+    </Children>
+  </WidgetGroup>
+</Template>

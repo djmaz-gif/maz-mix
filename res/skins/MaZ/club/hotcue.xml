@@ -1,0 +1,25 @@
+<!--
+Pad de repère, avec le nom du repère. Variable : number
+-->
+<Template>
+  <HotcueButton>
+    <TooltipId>hotcue</TooltipId>
+    <ObjectName>ClubHotcue</ObjectName>
+    <Size>50me,50me</Size>
+    <Group><Variable name="Group"/></Group>
+    <Hotcue><Variable name="number"/></Hotcue>
+    <NumberStates>3</NumberStates>
+    <ShowLabel>true</ShowLabel>
+    <DimBrightThreshold><Variable name="DimBrightThresholdHotcueBtn"/></DimBrightThreshold>
+    <DndRectMargin><Variable name="DndRectMarginHotcueBtn"/></DndRectMargin>
+    <State>
+      <Number>0</Number>
+    </State>
+    <State>
+      <Number>1</Number>
+    </State>
+    <State>
+      <Number>2</Number>
+    </State>
+  </HotcueButton>
+</Template>

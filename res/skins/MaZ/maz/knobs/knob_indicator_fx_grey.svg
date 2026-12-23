@@ -230,19 +230,19 @@
        fr="0"
        spreadMethod="pad">
       <stop
-         style="stop-color:#a85bec;stop-opacity:1"
+         style="stop-color:#ec5b9f;stop-opacity:1"
          id="stop5-6-9"
          offset="0"
          stop-opacity=".94901961"
          stop-color="#f26098" />
       <stop
-         style="stop-color:#6900c5;stop-opacity:1"
+         style="stop-color:#c5005c;stop-opacity:1"
          id="stop7-7-1"
          offset=".54692036"
          stop-opacity=".81961"
          stop-color="#ff5d9b" />
       <stop
-         style="stop-color:#5500a0;stop-opacity:0.4509804"
+         style="stop-color:#a0004b;stop-opacity:0.4509804"
          id="stop9-5-2"
          offset="1"
          stop-opacity="0"

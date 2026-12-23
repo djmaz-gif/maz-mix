@@ -1,0 +1,111 @@
+<!--
+Console : une tranche par platine, casque, crossfader et volume général
+-->
+<Template>
+  <WidgetGroup>
+    <ObjectName>ClubMixer</ObjectName>
+    <Layout>vertical</Layout>
+    <SizePolicy>me,f</SizePolicy>
+    <Children>
+      <WidgetGroup>
+        <Layout>horizontal</Layout>
+        <SizePolicy>me,f</SizePolicy>
+        <Children>
+          <WidgetGroup>
+            <Size>0me,1min</Size>
+          </WidgetGroup>
+          <Template src="skins:MaZ/club/strip_left.xml">
+            <SetVariable name="ChanNum">1</SetVariable>
+            <SetVariable name="KnobColor">#FF1478</SetVariable>
+          </Template>
+          <WidgetGroup>
+            <Size>8me,1min</Size>
+          </WidgetGroup>
+          <SetVariable name="KnobColor">#FFC446</SetVariable>
+          <Template src="skins:MaZ/club/knob.xml">
+            <SetVariable name="Text">Casque</SetVariable>
+            <SetVariable name="Tip">headphone_gain</SetVariable>
+            <SetVariable name="ConfigKey">[Master],headGain</SetVariable>
+            <SetVariable name="Unipolar">true</SetVariable>
+          </Template>
+          <Template src="skins:MaZ/club/knob.xml">
+            <SetVariable name="Text">Cue / Mix</SetVariable>
+            <SetVariable name="Tip">headMix</SetVariable>
+            <SetVariable name="ConfigKey">[Master],headMix</SetVariable>
+            <SetVariable name="Unipolar">false</SetVariable>
+          </Template>
+          <WidgetGroup>
+            <Size>6f,1min</Size>
+          </WidgetGroup>
+          <SliderComposed>
+            <ObjectName>ClubCrossfader</ObjectName>
+            <TooltipId>crossfader</TooltipId>
+            <Size>210f,40f</Size>
+            <Handle scalemode="STRETCH_ASPECT">skins:MaZ/club/img/fader_handle.svg</Handle>
+            <Slider scalemode="STRETCH">skins:MaZ/club/img/fader_groove.svg</Slider>
+            <Horizontal>true</Horizontal>
+            <Connection>
+              <ConfigKey>[Master],crossfader</ConfigKey>
+            </Connection>
+          </SliderComposed>
+          <WidgetGroup>
+            <Size>6f,1min</Size>
+          </WidgetGroup>
+          <Template src="skins:MaZ/club/knob.xml">
+            <SetVariable name="Text">Balance</SetVariable>
+            <SetVariable name="Tip">balance</SetVariable>
+            <SetVariable name="ConfigKey">[Master],balance</SetVariable>
+            <SetVariable name="Unipolar">false</SetVariable>
+          </Template>
+          <Template src="skins:MaZ/club/knob.xml">
+            <SetVariable name="Text">Général</SetVariable>
+            <SetVariable name="Tip">main_gain</SetVariable>
+            <SetVariable name="ConfigKey">[Master],gain</SetVariable>
+            <SetVariable name="Unipolar">true</SetVariable>
+          </Template>
+          <WidgetGroup>
+            <Size>8me,1min</Size>
+          </WidgetGroup>
+          <Template src="skins:MaZ/club/strip_right.xml">
+            <SetVariable name="ChanNum">2</SetVariable>
+            <SetVariable name="KnobColor">#FF7A00</SetVariable>
+          </Template>
+          <WidgetGroup>
+            <Size>0me,1min</Size>
+          </WidgetGroup>
+        </Children>
+      </WidgetGroup>
+      <WidgetGroup>
+        <Layout>horizontal</Layout>
+        <SizePolicy>me,f</SizePolicy>
+        <Children>
+          <WidgetGroup>
+            <Size>0me,1min</Size>
+          </WidgetGroup>
+          <Template src="skins:MaZ/club/strip_left.xml">
+            <SetVariable name="ChanNum">3</SetVariable>
+            <SetVariable name="KnobColor">#FFC446</SetVariable>
+          </Template>
+          <WidgetGroup>
+            <Size>8me,1min</Size>
+          </WidgetGroup>
+          <Template src="skins:MaZ/club/strip_right.xml">
+            <SetVariable name="ChanNum">4</SetVariable>
+            <SetVariable name="KnobColor">#5BB8FF</SetVariable>
+          </Template>
+          <WidgetGroup>
+            <Size>0me,1min</Size>
+          </WidgetGroup>
+        </Children>
+        <Connection>
+          <ConfigKey>[Skin],show_4decks</ConfigKey>
+          <BindProperty>visible</BindProperty>
+        </Connection>
+      </WidgetGroup>
+    </Children>
+    <Connection>
+      <ConfigKey persist="true">[Skin],show_mixer</ConfigKey>
+      <BindProperty>visible</BindProperty>
+    </Connection>
+  </WidgetGroup>
+</Template>

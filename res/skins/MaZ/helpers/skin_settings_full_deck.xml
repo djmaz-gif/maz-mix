@@ -15,7 +15,7 @@ Description:
         <Size>180min,18f</Size>
         <Children>
           <Template src="skins:MaZ/helpers/skin_settings_button_2state.xml">
-            <SetVariable name="Text">Hotcues</SetVariable>
+            <SetVariable name="Text">Repères</SetVariable>
             <SetVariable name="Setting">[Skin],show_hotcues</SetVariable>
             <SetVariable name="TooltipId">hotcue_toggle</SetVariable>
             <SetVariable name="Width">77f</SetVariable>
@@ -60,21 +60,21 @@ Description:
       <!-- Intro & Outro cues -->
       <Template src="skins:MaZ/helpers/skin_settings_button_2state.xml">
         <SetVariable name="TooltipId">show_intro_outro_cues</SetVariable>
-        <SetVariable name="Text">Intro &amp; Outro Cues</SetVariable>
+        <SetVariable name="Text">Repères intro / outro</SetVariable>
         <SetVariable name="Setting">[Skin],show_intro_outro_cues</SetVariable>
       </Template>
 
       <!-- Loop Controls -->
       <Template src="skins:MaZ/helpers/skin_settings_button_2state.xml">
         <SetVariable name="TooltipId">show_loop_controls</SetVariable>
-        <SetVariable name="Text">Loop Controls</SetVariable>
+        <SetVariable name="Text">Boucles</SetVariable>
         <SetVariable name="Setting">[Skin],show_loop_controls</SetVariable>
       </Template>
 
       <!-- Beatjump Controls -->
       <Template src="skins:MaZ/helpers/skin_settings_button_2state.xml">
         <SetVariable name="TooltipId">show_beatjump_controls</SetVariable>
-        <SetVariable name="Text">Beatjump Controls</SetVariable>
+        <SetVariable name="Text">Sauts</SetVariable>
         <SetVariable name="Setting">[Skin],show_beatjump_controls</SetVariable>
       </Template>
 
@@ -83,7 +83,7 @@ Description:
       <!-- Rate Controls -->
       <Template src="skins:MaZ/helpers/skin_settings_button_2state.xml">
         <SetVariable name="TooltipId">rate_toggle</SetVariable>
-        <SetVariable name="Text">Rate Controls</SetVariable>
+        <SetVariable name="Text">Pitch</SetVariable>
         <SetVariable name="Setting">[Skin],show_rate_controls</SetVariable>
       </Template>
 
@@ -99,7 +99,7 @@ Description:
           </Template>
           <Template src="skins:MaZ/helpers/skin_settings_button_2state.xml">
             <SetVariable name="TooltipId">rate_toggle</SetVariable>
-            <SetVariable name="Text">Rate Adjust Buttons</SetVariable>
+            <SetVariable name="Text">Boutons + et −</SetVariable>
             <SetVariable name="Setting">[Skin],show_rate_control_buttons</SetVariable>
           </Template>
         </Children>
@@ -108,14 +108,14 @@ Description:
       <!-- Key Control -->
       <Template src="skins:MaZ/helpers/skin_settings_button_2state.xml">
         <SetVariable name="TooltipId">show_key_controls</SetVariable>
-        <SetVariable name="Text">Key Controls</SetVariable>
+        <SetVariable name="Text">Tonalité</SetVariable>
         <SetVariable name="Setting">[Skin],show_key_controls</SetVariable>
       </Template>
 
       <!-- Vinyl Control -->
       <Template src="skins:MaZ/helpers/skin_settings_button_2state.xml">
         <SetVariable name="TooltipId">show_vinylcontrol</SetVariable>
-        <SetVariable name="Text">Vinyl Control</SetVariable>
+        <SetVariable name="Text">Vinyle timecode</SetVariable>
         <SetVariable name="Setting">[Skin],show_vinylcontrol</SetVariable>
       </Template>
 
@@ -124,14 +124,14 @@ Description:
       <!-- Spinny -->
       <Template src="skins:MaZ/helpers/skin_settings_button_2state.xml">
         <SetVariable name="TooltipId">show_spinny</SetVariable>
-        <SetVariable name="Text">Spinny</SetVariable>
+        <SetVariable name="Text">Disque</SetVariable>
         <SetVariable name="Setting">[Skin],show_spinnies</SetVariable>
       </Template>
 
       <!-- Cover Art -->
       <Template src="skins:MaZ/helpers/skin_settings_button_2state.xml">
         <SetVariable name="TooltipId">show_coverart</SetVariable>
-        <SetVariable name="Text">Cover Art</SetVariable>
+        <SetVariable name="Text">Pochette</SetVariable>
         <SetVariable name="Setting">[Skin],show_coverart</SetVariable>
       </Template>
 
@@ -147,7 +147,7 @@ Description:
           </Template>
           <Template src="skins:MaZ/helpers/skin_settings_button_2state.xml">
             <SetVariable name="TooltipId">show_coverart</SetVariable>
-            <SetVariable name="Text">Big Spinny/Cover Art</SetVariable>
+            <SetVariable name="Text">Grand disque / pochette</SetVariable>
             <SetVariable name="Setting">[Skin],select_big_spinny_or_cover</SetVariable>
           </Template>
         </Children>

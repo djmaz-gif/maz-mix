@@ -2,6 +2,7 @@
 
 #include <QString>
 
+#include "track/track_decl.h"
 #include "util/parented_ptr.h"
 #include "widget/wcuemenupopup.h"
 #include "widget/wpushbutton.h"
@@ -29,6 +30,7 @@ class WHotcueButton : public WPushButton {
     Q_PROPERTY(QString type MEMBER m_type);
 
   protected:
+    void paintEvent(QPaintEvent* pEvent) override;
     void mousePressEvent(QMouseEvent* pEvent) override;
     void mouseReleaseEvent(QMouseEvent* pEvent) override;
     void mouseMoveEvent(QMouseEvent* pEvent) override;
@@ -37,6 +39,8 @@ class WHotcueButton : public WPushButton {
     void restyleAndRepaint() override;
 
   private slots:
+    void slotTrackChanged(TrackPointer pTrack);
+    void slotCuesUpdated();
     void slotColorChanged(double color);
     void slotTypeChanged(double type);
 
@@ -52,6 +56,10 @@ class WHotcueButton : public WPushButton {
     const QString m_group;
     int m_hotcue;
     bool m_hoverCueColor;
+    /// MaZ Mix : affiche le nom du cue (ou son numéro) sur le pad.
+    bool m_showLabel;
+    QString m_label;
+    TrackPointer m_pLabelTrack;
     parented_ptr<ControlProxy> m_pCoColor;
     parented_ptr<ControlProxy> m_pCoType;
     /// Callers should not use m_pCueMenuPopup directly because it is lazy-loaded.

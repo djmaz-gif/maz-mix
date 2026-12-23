@@ -301,19 +301,19 @@
          id="stop10-7-6"
          offset="0"
          stop-opacity=".94901961"
-         stop-color="#d2a7f7" />
+         stop-color="#f7a7cc" />
       <stop
-         style="stop-color:#9949df;stop-opacity:0.4745098;"
-         stop-color="#d2a7f7"
+         style="stop-color:#df498f;stop-opacity:0.4745098;"
+         stop-color="#f7a7cc"
          stop-opacity=".94901961"
          offset="0.75433189"
          id="stop912" />
       <stop
-         style="stop-color:#5f02b1;stop-opacity:0"
+         style="stop-color:#b10254;stop-opacity:0"
          id="stop14-93"
          offset="1"
          stop-opacity="0"
-         stop-color="#7002d0" />
+         stop-color="#d00262" />
     </radialGradient>
     <radialGradient
        xlink:href="#b-3-3-1-6"
@@ -371,7 +371,7 @@
   <path
      id="rect825"
      d="m 20,5.692956 c 1.108,0 1.84375,0.609531 1.84375,1.717531 l 0,6.043005 c 0,1.108 -0.73575,1.701689 -1.84375,1.701689 -1.108,0 -1.84375,-0.593689 -1.84375,-1.701689 l 0,-6.043005 c 0,-1.108 0.73575,-1.717531 1.84375,-1.717531 z"
-     style="fill:#4f0292;fill-opacity:1;stroke:none;stroke-width:1.60000002;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-opacity:1" />
+     style="fill:#C2125F;fill-opacity:1;stroke:none;stroke-width:1.60000002;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-opacity:1" />
   <path
      id="path27"
      d="m 21.479743,6.7335764 a 1.4800261,1.0245566 0 1 1 -2.959984,0 1.4800261,1.0245566 0 1 1 2.959984,0 z"

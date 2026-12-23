@@ -9,11 +9,14 @@ licence GPL v2 ou ultérieure. MaZ Mix est donc lui aussi libre et gratuit, et
 son code source reste public. Mixxx est une marque déposée de Mixxx e.V. :
 MaZ Mix n'est ni produit ni approuvé par Mixxx e.V. L'habillage « MaZ » est
 dérivé de LateNight (Mixxx team, CC BY-SA 3.0) et reste sous cette licence.
+Polices Barlow et Barlow Condensed : SIL Open Font License.
 
 ## Ce qui change par rapport à Mixxx
 
 - Nom, icône et dossier de réglages à part (Mac : `~/Library/Application Support/MaZ Mix`)
-- Habillage « MaZ » par défaut : bleu nuit, rose et orange
+- Habillage « MaZ » par défaut, style club : une platine de chaque côté, ondes
+  verticales au centre, console, bibliothèque en bas
+- Tampon audio d'environ 5 ms par défaut sur Mac, pour le scratch
 - Mapping **Pioneer DJM-S11** façon Serato : `res/controllers/Pioneer-DJM-S11-MaZ.*`
 - Fabrication automatique Mac (Apple Silicon et Intel) et Windows : `.github/workflows/maz-mix.yml`
 
@@ -43,6 +46,8 @@ Windows) apparaissent en bas de la page, dans **Artifacts**.
    - Sorties : **Platine 1 → canaux 1-2**, **Platine 2 → canaux 3-4**
    - Entrées : **Contrôle vinyle 1 → canaux 1-2**, **Contrôle vinyle 2 → canaux 3-4**
    (à confirmer au premier essai : si une platine n'entend rien, inverse les canaux)
+   - Tampon audio : **5 ms**. Si tu avais déjà réglé MaZ Mix, change-le à la main.
+     Si le son craque, passe à 10 ms.
 5. **Préférences > Contrôleurs > DJM-S11** : choisis le mapping
    **Pioneer DJM-S11 (MaZ Mix)** et coche « Activé ».
 

@@ -146,6 +146,15 @@ class WaveformMark {
         }
     }
 
+    /// Avec une onde verticale, l'image est tournée d'un quart de tour à
+    /// l'affichage : le texte est donc dessiné tourné dans l'autre sens.
+    void setOrientation(Qt::Orientation orientation) {
+        if (m_orientation != orientation) {
+            m_orientation = orientation;
+            setNeedsImageUpdate();
+        }
+    }
+
     void setLevel(int level) {
         if (m_level != level) {
             m_level = level;
@@ -169,6 +178,7 @@ class WaveformMark {
     float m_linePosition;
     float m_offset;
     float m_breadth;
+    Qt::Orientation m_orientation{Qt::Horizontal};
 
     // When there are overlapping marks, level is increased for each overlapping mark,
     // so that we can draw them at different positions: The marks at the top go lower

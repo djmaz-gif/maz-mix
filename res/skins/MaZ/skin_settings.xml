@@ -9,8 +9,7 @@ Description:
   https://github.com/mixxxdj/mixxx/issues/8859
   On OSX this widget is drawn behind main skin instead on top of it.
   I removed the stacked layout and placed skin settings on the right hand side of main skin.
--->
-<Template>
+--><Template>
   <SetVariable name="Width">-1me</SetVariable>
 
   <WidgetGroup>
@@ -32,8 +31,8 @@ Description:
             <Children>
               <Label>
                 <ObjectName>CategoryLabel</ObjectName>
-                <Text>Decks</Text>
-                <Size>56f,23f</Size>
+                <Text>Platines</Text>
+                <Size>76f,23f</Size>
               </Label>
               <Template src="skins:MaZ/helpers/skin_settings_numToggle_header.xml">
                 <SetVariable name="Text">2</SetVariable>
@@ -64,7 +63,7 @@ Description:
               <Label>
                 <ObjectName>SkinSettingsText</ObjectName>
                 <Size>64f,18f</Size>
-                <Text>Deck Size: </Text>
+                <Text>Taille 3/4 : </Text>
                 <Alignment>left</Alignment>
               </Label>
 
@@ -99,7 +98,7 @@ Description:
                     <NumberStates>2</NumberStates>
                     <State>
                       <Number>0</Number>
-                      <Text>  hide mixer to select  </Text>
+                      <Text>  masquer la console d'abord  </Text>
                       <Alignment>left</Alignment>
                     </State>
                     <State>
@@ -124,12 +123,12 @@ Description:
                     <Layout>horizontal</Layout>
                     <Children>
                       <Template src="skins:MaZ/helpers/skin_settings_deck_size_button.xml">
-                        <SetVariable name="Text">FULL</SetVariable>
+                        <SetVariable name="Text">Grande</SetVariable>
                         <SetVariable name="Size">full</SetVariable>
                         <SetVariable name="Width">40f</SetVariable>
                       </Template>
                       <Template src="skins:MaZ/helpers/skin_settings_deck_size_button.xml">
-                        <SetVariable name="Text">Compact</SetVariable>
+                        <SetVariable name="Text">Moyenne</SetVariable>
                         <SetVariable name="Size">compact</SetVariable>
                         <SetVariable name="Width">66f</SetVariable>
                       </Template>
@@ -144,6 +143,10 @@ Description:
                 </Children>
               </WidgetGroup><!-- Deck size toggles + stacked show_mixer hint/toggle -->
             </Children>
+            <Connection>
+              <ConfigKey persist="true">[Skin],show_4decks</ConfigKey>
+              <BindProperty>visible</BindProperty>
+            </Connection>
           </WidgetGroup><!-- DeckSizeSettings -->
 <!-- Deck size selectors -->
 
@@ -210,6 +213,10 @@ Description:
                 </Children>
               </WidgetStack>
             </Children>
+            <Connection>
+              <ConfigKey persist="true">[Skin],show_4decks</ConfigKey>
+              <BindProperty>visible</BindProperty>
+            </Connection>
           </WidgetGroup>
 <!-- Deck Options FULL / Compact / mini -->
 
@@ -236,58 +243,13 @@ Description:
                 <Layout>vertical</Layout>
                 <Children>
                   <Template src="skins:MaZ/helpers/skin_settings_labelbutton_2state.xml">
-                    <SetVariable name="Text">Waveforms</SetVariable>
+                    <SetVariable name="Text">Ondes</SetVariable>
                     <SetVariable name="Setting">[Skin],show_waveforms</SetVariable>
                     <SetVariable name="TooltipId">show_waveforms</SetVariable>
                     <SetVariable name="Width">190me</SetVariable>
                   </Template>
 
-                  <WidgetGroup>
-                    <ObjectName>SkinSettingsCategory</ObjectName>
-                    <SizePolicy>me,f</SizePolicy>
-                    <Layout>vertical</Layout>
-                    <Children>
-
-                      <!-- Cue shift buttons in beatgrid editing section -->
-                      <WidgetGroup>
-                        <Layout>stacked</Layout>
-                        <Size>-1me,18f</Size>
-                        <Children>
-                          <!-- translucent cover when waveforms are hidden -->
-                          <Template src="skins:MaZ/helpers/skin_settings_cover_inverted.xml">
-                            <SetVariable name="Setting">[Skin],show_waveforms</SetVariable>
-                          </Template>
-                          <!-- translucent cover when beatgrid controls are hidden -->
-                          <Template src="skins:MaZ/helpers/skin_settings_cover_inverted.xml">
-                            <SetVariable name="Setting">[Skin],show_beatgrid_controls</SetVariable>
-                          </Template>
-                          <Template src="skins:MaZ/helpers/skin_settings_button_2state.xml">
-                            <SetVariable name="TooltipId">show_intro_outro_cues</SetVariable>
-                            <SetVariable name="Text">Hotcue Shift Buttons</SetVariable>
-                            <SetVariable name="Setting">[Skin],timing_shift_buttons</SetVariable>
-                          </Template>
-                        </Children>
-                      </WidgetGroup>
-
-                      <!-- Keep same height for all waveforms -->
-                      <WidgetGroup>
-                        <Layout>stacked</Layout>
-                        <Size>-1me,18f</Size>
-                        <Children>
-                          <!-- translucent cover when waveforms are hidden -->
-                          <Template src="skins:MaZ/helpers/skin_settings_cover_inverted.xml">
-                            <SetVariable name="Setting">[Skin],show_waveforms</SetVariable>
-                          </Template>
-                          <Template src="skins:MaZ/helpers/skin_settings_button_2state.xml">
-                            <SetVariable name="TooltipId">keep_consistent_waveform_heights</SetVariable>
-                            <SetVariable name="Text">Enforce equal heights</SetVariable>
-                            <SetVariable name="Setting">[Skin],keep_consistent_waveform_heights</SetVariable>
-                          </Template>
-                        </Children>
-                      </WidgetGroup>
-
-                    </Children>
-                  </WidgetGroup>
+                  <WidgetGroup><ObjectName>SkinSettingsCategory</ObjectName><SizePolicy>me,f</SizePolicy><Layout>vertical</Layout><Children><Template src="skins:MaZ/helpers/skin_settings_button_2state.xml"><SetVariable name="TooltipId">show_beatgrid_controls</SetVariable><SetVariable name="Text">Réglage de la grille</SetVariable><SetVariable name="Setting">[Skin],show_beatgrid_controls</SetVariable></Template></Children></WidgetGroup>
                 </Children>
               </WidgetGroup>
             </Children>
@@ -300,7 +262,7 @@ Description:
 
           <!--  Mixer -->
           <WidgetGroup>
-            <ObjectName></ObjectName>
+            <ObjectName/>
             <SizePolicy>me,f</SizePolicy>
             <Layout>stacked</Layout>
             <Children>
@@ -314,62 +276,13 @@ Description:
                 <Layout>vertical</Layout>
                 <Children>
                   <Template src="skins:MaZ/helpers/skin_settings_labelbutton_2state.xml">
-                    <SetVariable name="Text">Mixer</SetVariable>
+                    <SetVariable name="Text">Console</SetVariable>
                     <SetVariable name="Setting">[Skin],show_mixer</SetVariable>
                     <SetVariable name="TooltipId">show_mixer</SetVariable>
                     <SetVariable name="Width">190me</SetVariable>
                   </Template>
 
-                  <WidgetGroup>
-                    <ObjectName>SkinSettingsCategory</ObjectName>
-                    <SizePolicy>me,f</SizePolicy>
-                    <Layout>stacked</Layout>
-                    <Children>
-                      <!-- translucent cover when Channel Mixer is hidden -->
-                      <Template src="skins:MaZ/helpers/skin_settings_cover_inverted.xml">
-                        <SetVariable name="Setting">[Skin],show_mixer</SetVariable>
-                      </Template>
-
-                      <WidgetGroup>
-                        <SizePolicy>me,min</SizePolicy>
-                        <Layout>vertical</Layout>
-                        <Children>
-
-                          <Template src="skins:MaZ/helpers/skin_settings_button_2state.xml">
-                            <SetVariable name="Text">Main / Headphone Mixer</SetVariable>
-                            <SetVariable name="Setting">[Skin],show_main_head_mixer</SetVariable>
-                          </Template>
-
-                          <Template src="skins:MaZ/helpers/skin_settings_button_2state.xml">
-                            <SetVariable name="Text">EQ Knobs</SetVariable>
-                            <SetVariable name="Setting">[Skin],show_eq_knobs</SetVariable>
-                          </Template>
-
-                          <WidgetGroup><!-- EQ Kill -->
-                            <ObjectName>SkinSettingsSubMenu</ObjectName>
-                            <Layout>stacked</Layout>
-                            <Size>180min,18f</Size>
-                            <Children>
-                              <!-- translucent cover when EQ knobs are hidden -->
-                              <Template src="skins:MaZ/helpers/skin_settings_cover_inverted.xml">
-                                <SetVariable name="Setting">[Skin],show_eq_knobs</SetVariable>
-                              </Template>
-                              <Template src="skins:MaZ/helpers/skin_settings_button_2state.xml">
-                                <SetVariable name="Text">EQ Kill Buttons</SetVariable>
-                                <SetVariable name="Setting">[Skin],show_eq_kill_buttons</SetVariable>
-                              </Template>
-                            </Children>
-                          </WidgetGroup><!-- /EQ Kill -->
-
-                          <Template src="skins:MaZ/helpers/skin_settings_button_2state.xml">
-                            <SetVariable name="Text">Crossfader</SetVariable>
-                            <SetVariable name="Setting">[Skin],show_xfader</SetVariable>
-                          </Template>
-
-                        </Children>
-                      </WidgetGroup>
-                    </Children>
-                  </WidgetGroup>
+                  
                 </Children>
               </WidgetGroup>
             </Children>
@@ -382,7 +295,7 @@ Description:
 
           <!-- Effects -->
           <WidgetGroup>
-            <ObjectName></ObjectName>
+            <ObjectName/>
             <SizePolicy>me,f</SizePolicy>
             <Layout>stacked</Layout>
             <Children>
@@ -400,7 +313,7 @@ Description:
                     <Size>180min,1min</Size>
                     <Children>
                       <Template src="skins:MaZ/helpers/skin_settings_labelbutton_2state.xml">
-                        <SetVariable name="Text">Effect Units</SetVariable>
+                        <SetVariable name="Text">Effets</SetVariable>
                         <SetVariable name="Setting">[Skin],show_effectrack</SetVariable>
                         <SetVariable name="TooltipId">show_effects</SetVariable>
                         <SetVariable name="Width">130me</SetVariable>
@@ -451,7 +364,7 @@ Description:
                       </Template>
 
                       <Template src="skins:MaZ/helpers/skin_settings_button_2state.xml">
-                        <SetVariable name="Text">Super Knobs</SetVariable>
+                        <SetVariable name="Text">Super boutons</SetVariable>
                         <SetVariable name="Setting">[Skin],show_superknobs</SetVariable>
                       </Template>
                     </Children>
@@ -479,7 +392,7 @@ Description:
           <!-- Library -->
           <Label>
             <ObjectName>CategoryLabel</ObjectName>
-            <Text>Library</Text>
+            <Text>Bibliothèque</Text>
             <Size>180min,23f</Size>
           </Label>
 
@@ -492,14 +405,14 @@ Description:
               <!-- Preview Deck -->
               <Template src="skins:MaZ/helpers/skin_settings_button_2state.xml">
                 <SetVariable name="TooltipId">show_previewdeck</SetVariable>
-                <SetVariable name="Text">Preview Deck</SetVariable>
+                <SetVariable name="Text">Platine de pré-écoute</SetVariable>
                 <SetVariable name="Setting">[Skin],show_preview_decks</SetVariable>
               </Template>
 
               <!-- Cover Art -->
               <Template src="skins:MaZ/helpers/skin_settings_button_2state.xml">
                 <SetVariable name="TooltipId">show_coverart</SetVariable>
-                <SetVariable name="Text">Cover Art</SetVariable>
+                <SetVariable name="Text">Pochette</SetVariable>
                 <SetVariable name="Setting">[Skin],show_library_coverart</SetVariable>
               </Template>
 

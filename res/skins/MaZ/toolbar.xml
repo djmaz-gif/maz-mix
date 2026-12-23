@@ -5,12 +5,17 @@
     <SizePolicy>e,min</SizePolicy>
     <Children>
 
+      <Label>
+        <ObjectName>ToolbarLogo</ObjectName>
+        <Size>124f,32f</Size>
+      </Label>
+
       <Template src="skins:MaZ/controls/button_2state.xml">
         <SetVariable name="TooltipId">maximize_library</SetVariable>
         <SetVariable name="ObjectName">GuiToggleButton</SetVariable>
-        <SetVariable name="Size">80f,20f</SetVariable>
-        <SetVariable name="state_0_text">BIG LIBRARY</SetVariable>
-        <SetVariable name="state_1_text">BIG LIBRARY</SetVariable>
+        <SetVariable name="Size">92f,28f</SetVariable>
+        <SetVariable name="state_0_text">Bibliothèque</SetVariable>
+        <SetVariable name="state_1_text">Bibliothèque</SetVariable>
         <SetVariable name="ConfigKey">[Skin],show_maximized_library</SetVariable>
       </Template>
 
@@ -28,54 +33,54 @@
           <Template src="skins:MaZ/controls/button_2state.xml">
             <SetVariable name="TooltipId">show_waveforms</SetVariable>
             <SetVariable name="ObjectName">GuiToggleButton</SetVariable>
-            <SetVariable name="Size">80f,20f</SetVariable>
-            <SetVariable name="state_0_text">WAVEFORMS</SetVariable>
-            <SetVariable name="state_1_text">WAVEFORMS</SetVariable>
+            <SetVariable name="Size">58f,28f</SetVariable>
+            <SetVariable name="state_0_text">Ondes</SetVariable>
+            <SetVariable name="state_1_text">Ondes</SetVariable>
             <SetVariable name="ConfigKey">[Skin],show_waveforms</SetVariable>
           </Template>
 
           <Template src="skins:MaZ/controls/button_2state_persist.xml">
             <SetVariable name="TooltipId">toggle_4decks</SetVariable>
             <SetVariable name="ObjectName">GuiToggleButton</SetVariable>
-            <SetVariable name="Size">52f,20f</SetVariable>
-            <SetVariable name="state_0_text">4 DECKS</SetVariable>
-            <SetVariable name="state_1_text">4 DECKS</SetVariable>
+            <SetVariable name="Size">78f,28f</SetVariable>
+            <SetVariable name="state_0_text">4 platines</SetVariable>
+            <SetVariable name="state_1_text">4 platines</SetVariable>
             <SetVariable name="ConfigKey">[Skin],show_4decks</SetVariable>
           </Template>
 
           <Template src="skins:MaZ/controls/button_2state_persist.xml">
             <SetVariable name="TooltipId">show_mixer</SetVariable>
             <SetVariable name="ObjectName">GuiToggleButton</SetVariable>
-            <SetVariable name="Size">48f,20f</SetVariable>
-            <SetVariable name="state_0_text">MIXER</SetVariable>
-            <SetVariable name="state_1_text">MIXER</SetVariable>
+            <SetVariable name="Size">68f,28f</SetVariable>
+            <SetVariable name="state_0_text">Console</SetVariable>
+            <SetVariable name="state_1_text">Console</SetVariable>
             <SetVariable name="ConfigKey">[Skin],show_mixer</SetVariable>
           </Template>
 
           <Template src="skins:MaZ/controls/button_2state_persist.xml">
             <SetVariable name="TooltipId">show_effects</SetVariable>
             <SetVariable name="ObjectName">GuiToggleButton</SetVariable>
-            <SetVariable name="Size">59f,20f</SetVariable>
-            <SetVariable name="state_0_text">EFFECTS</SetVariable>
-            <SetVariable name="state_1_text">EFFECTS</SetVariable>
+            <SetVariable name="Size">58f,28f</SetVariable>
+            <SetVariable name="state_0_text">Effets</SetVariable>
+            <SetVariable name="state_1_text">Effets</SetVariable>
             <SetVariable name="ConfigKey">[Skin],show_effectrack</SetVariable>
           </Template>
 
           <Template src="skins:MaZ/controls/button_2state_persist.xml">
             <SetVariable name="TooltipId">show_samplers</SetVariable>
             <SetVariable name="ObjectName">GuiToggleButton</SetVariable>
-            <SetVariable name="Size">71f,20f</SetVariable>
-            <SetVariable name="state_0_text">SAMPLERS</SetVariable>
-            <SetVariable name="state_1_text">SAMPLERS</SetVariable>
+            <SetVariable name="Size">74f,28f</SetVariable>
+            <SetVariable name="state_0_text">Samplers</SetVariable>
+            <SetVariable name="state_1_text">Samplers</SetVariable>
             <SetVariable name="ConfigKey">[Skin],show_samplers</SetVariable>
           </Template>
 
           <Template src="skins:MaZ/controls/button_2state_persist.xml">
             <SetVariable name="TooltipId">show_microphone</SetVariable>
             <SetVariable name="ObjectName">GuiToggleButton</SetVariable>
-            <SetVariable name="Size">61f,20f</SetVariable>
-            <SetVariable name="state_0_text">MIC/AUX</SetVariable>
-            <SetVariable name="state_1_text">MIC/AUX</SetVariable>
+            <SetVariable name="Size">86f,28f</SetVariable>
+            <SetVariable name="state_0_text">Micro / Aux</SetVariable>
+            <SetVariable name="state_1_text">Micro / Aux</SetVariable>
             <SetVariable name="ConfigKey">[Skin],show_microphones</SetVariable>
           </Template>
 
@@ -96,18 +101,18 @@
           <Template src="skins:MaZ/controls/button_2state.xml">
             <SetVariable name="TooltipId">show_waveforms</SetVariable>
             <SetVariable name="ObjectName">GuiToggleButton</SetVariable>
-            <SetVariable name="Size">80f,20f</SetVariable>
-            <SetVariable name="state_0_text">DECKS</SetVariable>
-            <SetVariable name="state_1_text">DECKS</SetVariable>
+            <SetVariable name="Size">68f,28f</SetVariable>
+            <SetVariable name="state_0_text">Platines</SetVariable>
+            <SetVariable name="state_1_text">Platines</SetVariable>
             <SetVariable name="ConfigKey">[LateNight],max_lib_show_decks</SetVariable>
           </Template>
 
           <Template src="skins:MaZ/controls/button_2state_persist.xml">
             <SetVariable name="TooltipId">toggle_4decks</SetVariable>
             <SetVariable name="ObjectName">GuiToggleButton</SetVariable>
-            <SetVariable name="Size">52f,20f</SetVariable>
-            <SetVariable name="state_0_text">4 DECKS</SetVariable>
-            <SetVariable name="state_1_text">4 DECKS</SetVariable>
+            <SetVariable name="Size">78f,28f</SetVariable>
+            <SetVariable name="state_0_text">4 platines</SetVariable>
+            <SetVariable name="state_1_text">4 platines</SetVariable>
             <SetVariable name="ConfigKey">[Skin],show_4decks</SetVariable>
           </Template>
 
@@ -191,7 +196,7 @@
                 <TooltipId>audio_latency_and_overload_indicator</TooltipId>
                 <Size>0min,10f</Size>
                 <Alignment>center</Alignment>
-                <Text>Buffer %</Text>
+                <Text>Charge audio</Text>
               </Label>
             </Children>
           </WidgetGroup><!-- LatencyMeterBox -->
@@ -273,11 +278,11 @@
         <SetVariable name="ObjectName">BroadcastButton</SetVariable>
         <SetVariable name="TooltipId">broadcast_enabled</SetVariable>
         <SetVariable name="Size">72f,20f</SetVariable>
-        <SetVariable name="state_0_text">      ON AIR</SetVariable>
+        <SetVariable name="state_0_text">      Direct</SetVariable>
         <SetVariable name="state_1_text">       ...</SetVariable>
-        <SetVariable name="state_2_text">      ON AIR</SetVariable>
-        <SetVariable name="state_3_text">      ERROR</SetVariable>
-        <SetVariable name="state_4_text">      ERROR</SetVariable>
+        <SetVariable name="state_2_text">      Direct</SetVariable>
+        <SetVariable name="state_3_text">      Erreur</SetVariable>
+        <SetVariable name="state_4_text">      Erreur</SetVariable>
         <SetVariable name="ConfigKey">[Shoutcast],enabled</SetVariable>
         <SetVariable name="ConfigKeyDisp">[Shoutcast],status</SetVariable>
       </Template>
@@ -288,17 +293,17 @@
       </WidgetGroup>
 
       <PushButton>
-        <Size>80f,20f</Size>
+        <Size>92f,28f</Size>
         <TooltipId>skin_settings</TooltipId>
         <ObjectName>SkinSettingsToggle</ObjectName>
         <NumberStates>2</NumberStates>
         <State>
           <Number>0</Number>
-          <Text>      SETTINGS</Text>
+          <Text>      Affichage</Text>
         </State>
         <State>
           <Number>1</Number>
-          <Text>      SETTINGS</Text>
+          <Text>      Affichage</Text>
         </State>
         <Connection>
           <ConfigKey>[Skin],show_settings</ConfigKey>
@@ -307,10 +312,6 @@
 
       <WidgetGroup><Size>7f,min</Size></WidgetGroup>
 
-      <Label>
-        <ObjectName>ToolbarLogo</ObjectName>
-        <Size>74f,24f</Size>
-      </Label>
 
       <WidgetGroup><Size>2f,min</Size></WidgetGroup>
 

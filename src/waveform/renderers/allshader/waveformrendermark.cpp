@@ -362,6 +362,7 @@ void allshader::WaveformRenderMark::update() {
 
     for (const auto& pMark : std::as_const(m_marks)) {
         pMark->setBreadth(markBreadth);
+        pMark->setOrientation(m_pWaveformRenderer->getOrientation());
     }
 
     updatePlayPosMarkTexture(m_pWaveformRenderer->getContext());

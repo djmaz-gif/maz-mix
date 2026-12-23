@@ -74,6 +74,7 @@
 #include "widget/wsizeawarestack.h"
 #include "widget/wskincolor.h"
 #include "widget/wslidercomposed.h"
+#include "widget/wmazplatter.h"
 #include "widget/wspinny.h"
 #include "widget/wspinnyglsl.h"
 #include "widget/wsplitter.h"
@@ -621,6 +622,8 @@ QList<QWidget*> LegacySkinParser::parseNode(const QDomElement& node) {
         result = wrapWidget(parseEffectParameterName(node));
     } else if (nodeName == "EffectButtonParameterName") {
         result = wrapWidget(parseEffectButtonParameterName(node));
+    } else if (nodeName == "MazPlatter") {
+        result = wrapWidget(parseMazPlatter(node));
     } else if (nodeName == "Spinny") {
         result = wrapWidget(parseSpinny(node));
     } else if (nodeName == "Time") {
@@ -1454,6 +1457,25 @@ QWidget* LegacySkinParser::parseSpinny(const QDomElement& node) {
     pSpinny->installEventFilter(m_pControllerManager->getControllerLearningEventFilter());
     pSpinny->Init();
     return pSpinny;
+}
+
+QWidget* LegacySkinParser::parseMazPlatter(const QDomElement& node) {
+    const QString group = lookupNodeGroup(node);
+    if (!m_pPlayerManager->getPlayer(group)) {
+        SKIN_WARNING(node, *m_pContext, QStringLiteral("No player found for group: %1").arg(group));
+        return nullptr;
+    }
+    WMazPlatter* pPlatter = new WMazPlatter(m_pParent, group);
+    commonWidgetSetup(node, pPlatter);
+    connect(WaveformWidgetFactory::instance(),
+            &WaveformWidgetFactory::renderSpinnies,
+            pPlatter,
+            &WMazPlatter::slotRender);
+    pPlatter->setup(node, *m_pContext);
+    pPlatter->installEventFilter(m_pKeyboard);
+    pPlatter->installEventFilter(m_pControllerManager->getControllerLearningEventFilter());
+    pPlatter->Init();
+    return pPlatter;
 }
 
 QWidget* LegacySkinParser::parseVuMeter(const QDomElement& node) {

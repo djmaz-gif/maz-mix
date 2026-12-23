@@ -1,0 +1,48 @@
+<!--
+Bouton rotatif. Variables : Text, Tip, ConfigKey, KnobColor, Unipolar
+-->
+<Template>
+  <WidgetGroup>
+    <ObjectName>ClubKnob</ObjectName>
+    <Layout>vertical</Layout>
+    <Size>52f,62f</Size>
+    <Children>
+      <WidgetGroup>
+        <Layout>horizontal</Layout>
+        <SizePolicy>me,f</SizePolicy>
+        <Children>
+          <WidgetGroup>
+            <Size>0me,1min</Size>
+          </WidgetGroup>
+          <KnobComposed>
+            <TooltipId><Variable name="Tip"/></TooltipId>
+            <Size>44f,44f</Size>
+            <Knob>skins:MaZ/club/img/knob_line.svg</Knob>
+            <BackPath>skins:MaZ/club/img/knob.svg</BackPath>
+            <MinAngle>-130</MinAngle>
+            <MaxAngle>130</MaxAngle>
+            <ArcRadius>18</ArcRadius>
+            <ArcThickness>3</ArcThickness>
+            <ArcBgThickness>3</ArcBgThickness>
+            <ArcBgColor>#28314A</ArcBgColor>
+            <ArcColor><Variable name="KnobColor"/></ArcColor>
+            <ArcRoundCaps>true</ArcRoundCaps>
+            <ArcUnipolar><Variable name="Unipolar"/></ArcUnipolar>
+            <Connection>
+              <ConfigKey><Variable name="ConfigKey"/></ConfigKey>
+            </Connection>
+          </KnobComposed>
+          <WidgetGroup>
+            <Size>0me,1min</Size>
+          </WidgetGroup>
+        </Children>
+      </WidgetGroup>
+      <Label>
+        <ObjectName>ClubKnobLabel</ObjectName>
+        <Size>52f,16f</Size>
+        <Alignment>center</Alignment>
+        <Text><Variable name="Text"/></Text>
+      </Label>
+    </Children>
+  </WidgetGroup>
+</Template>

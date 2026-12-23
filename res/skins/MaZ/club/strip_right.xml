@@ -1,0 +1,51 @@
+<!--
+Tranche de console, côté droit. Variables : ChanNum, KnobColor
+-->
+<Template>
+  <SetVariable name="Group">[Channel<Variable name="ChanNum"/>]</SetVariable>
+  <WidgetGroup>
+    <ObjectName>ClubStrip</ObjectName>
+    <Layout>horizontal</Layout>
+    <SizePolicy>min,f</SizePolicy>
+    <Children>
+      <Template src="skins:MaZ/club/toggle.xml">
+        <SetVariable name="Name">ClubPfl</SetVariable>
+        <SetVariable name="Size">56f,26f</SetVariable>
+        <SetVariable name="Text">Casque</SetVariable>
+        <SetVariable name="Tip">pfl</SetVariable>
+        <SetVariable name="ConfigKey"><Variable name="Group"/>,pfl</SetVariable>
+      </Template>
+      <Template src="skins:MaZ/club/knob.xml">
+        <SetVariable name="Text">Volume</SetVariable>
+        <SetVariable name="Tip">channel_volume</SetVariable>
+        <SetVariable name="ConfigKey"><Variable name="Group"/>,volume</SetVariable>
+        <SetVariable name="Unipolar">true</SetVariable>
+      </Template>
+      <WidgetGroup>
+        <Size>6f,1min</Size>
+      </WidgetGroup>
+      <Template src="skins:MaZ/club/knob_filter.xml"/>
+      <Template src="skins:MaZ/club/knob_eq.xml">
+        <SetVariable name="Text">Grave</SetVariable>
+        <SetVariable name="EqRange">Low</SetVariable>
+        <SetVariable name="EqParameter">1</SetVariable>
+      </Template>
+      <Template src="skins:MaZ/club/knob_eq.xml">
+        <SetVariable name="Text">Médium</SetVariable>
+        <SetVariable name="EqRange">Mid</SetVariable>
+        <SetVariable name="EqParameter">2</SetVariable>
+      </Template>
+      <Template src="skins:MaZ/club/knob_eq.xml">
+        <SetVariable name="Text">Aigu</SetVariable>
+        <SetVariable name="EqRange">High</SetVariable>
+        <SetVariable name="EqParameter">3</SetVariable>
+      </Template>
+      <Template src="skins:MaZ/club/knob.xml">
+        <SetVariable name="Text">Gain</SetVariable>
+        <SetVariable name="Tip">pregain</SetVariable>
+        <SetVariable name="ConfigKey"><Variable name="Group"/>,pregain</SetVariable>
+        <SetVariable name="Unipolar">false</SetVariable>
+      </Template>
+    </Children>
+  </WidgetGroup>
+</Template>

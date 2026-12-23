@@ -1,0 +1,168 @@
+<!--
+Platine, Cue / Lecture / Sync. Variables : Group, DeckStart, DeckEnd, DeckColor
+-->
+<Template>
+  <WidgetGroup>
+    <ObjectName>ClubPlatterBox</ObjectName>
+    <Layout>vertical</Layout>
+    <Size>214f,0me</Size>
+    <SizePolicy>f,me</SizePolicy>
+    <Children>
+      <WidgetGroup>
+        <Size>1min,0me</Size>
+      </WidgetGroup>
+      <WidgetGroup>
+        <Layout>horizontal</Layout>
+        <SizePolicy>me,f</SizePolicy>
+        <Children>
+          <WidgetGroup>
+            <Size>0me,1min</Size>
+          </WidgetGroup>
+          <MazPlatter>
+            <ObjectName>ClubPlatter</ObjectName>
+            <Size>178f,178f</Size>
+            <Group><Variable name="Group"/></Group>
+            <TooltipId>spinny</TooltipId>
+            <StartColor><Variable name="DeckStart"/></StartColor>
+            <EndColor><Variable name="DeckEnd"/></EndColor>
+            <MarkerColor><Variable name="DeckColor"/></MarkerColor>
+          </MazPlatter>
+          <WidgetGroup>
+            <Size>0me,1min</Size>
+          </WidgetGroup>
+        </Children>
+      </WidgetGroup>
+      <WidgetGroup>
+        <Size>1min,0me</Size>
+      </WidgetGroup>
+      <WidgetGroup>
+        <ObjectName>ClubOptions</ObjectName>
+        <Layout>horizontal</Layout>
+        <SizePolicy>me,f</SizePolicy>
+        <Children>
+          <Template src="skins:MaZ/club/toggle.xml">
+            <SetVariable name="Name">ClubOption</SetVariable>
+            <SetVariable name="Size">20me,22f</SetVariable>
+            <SetVariable name="Text">Calage</SetVariable>
+            <SetVariable name="Tip">quantize</SetVariable>
+            <SetVariable name="ConfigKey"><Variable name="Group"/>,quantize</SetVariable>
+          </Template>
+          <Template src="skins:MaZ/club/toggle.xml">
+            <SetVariable name="Name">ClubOption</SetVariable>
+            <SetVariable name="Size">20me,22f</SetVariable>
+            <SetVariable name="Text">Slip</SetVariable>
+            <SetVariable name="Tip">slip_mode</SetVariable>
+            <SetVariable name="ConfigKey"><Variable name="Group"/>,slip_enabled</SetVariable>
+          </Template>
+          <Template src="skins:MaZ/club/toggle.xml">
+            <SetVariable name="Name">ClubOption</SetVariable>
+            <SetVariable name="Size">20me,22f</SetVariable>
+            <SetVariable name="Text">Tonalité</SetVariable>
+            <SetVariable name="Tip">keylock</SetVariable>
+            <SetVariable name="ConfigKey"><Variable name="Group"/>,keylock</SetVariable>
+          </Template>
+          <Template src="skins:MaZ/club/toggle.xml">
+            <SetVariable name="Name">ClubOption</SetVariable>
+            <SetVariable name="Size">20me,22f</SetVariable>
+            <SetVariable name="Text">Vinyle</SetVariable>
+            <SetVariable name="Tip">show_vinylcontrol</SetVariable>
+            <SetVariable name="ConfigKey">[Skin],show_vinylcontrol</SetVariable>
+          </Template>
+        </Children>
+      </WidgetGroup>
+      <WidgetGroup>
+        <ObjectName>ClubTransport</ObjectName>
+        <Layout>horizontal</Layout>
+        <SizePolicy>me,f</SizePolicy>
+        <Children>
+          <CueButton>
+            <TooltipId>cue_default_cue_gotoandstop</TooltipId>
+            <ObjectName>ClubCue</ObjectName>
+            <Size>40me,40f</Size>
+            <NumberStates>2</NumberStates>
+            <RightClickIsPushButton>true</RightClickIsPushButton>
+            <Group><Variable name="Group"/></Group>
+            <DndRectMargin>1</DndRectMargin>
+            <State>
+              <Number>0</Number>
+              <Text>Cue</Text>
+              <Alignment>center</Alignment>
+            </State>
+            <State>
+              <Number>1</Number>
+              <Text>Cue</Text>
+              <Alignment>center</Alignment>
+            </State>
+            <Connection>
+              <ConfigKey><Variable name="Group"/>,cue_default</ConfigKey>
+              <ButtonState>LeftButton</ButtonState>
+            </Connection>
+            <Connection>
+              <ConfigKey><Variable name="Group"/>,cue_gotoandstop</ConfigKey>
+              <ButtonState>RightButton</ButtonState>
+            </Connection>
+            <Connection>
+              <ConfigKey><Variable name="Group"/>,cue_indicator</ConfigKey>
+              <ConnectValueFromWidget>false</ConnectValueFromWidget>
+            </Connection>
+          </CueButton>
+          <PlayButton>
+            <TooltipId>play_cue_set</TooltipId>
+            <ObjectName>ClubPlay</ObjectName>
+            <Size>60me,40f</Size>
+            <NumberStates>2</NumberStates>
+            <RightClickIsPushButton>true</RightClickIsPushButton>
+            <Group><Variable name="Group"/></Group>
+            <State>
+              <Number>0</Number>
+              <Text/>
+              <Alignment>center</Alignment>
+            </State>
+            <State>
+              <Number>1</Number>
+              <Text/>
+              <Alignment>center</Alignment>
+            </State>
+            <Connection>
+              <ConfigKey><Variable name="Group"/>,play</ConfigKey>
+              <ButtonState>LeftButton</ButtonState>
+            </Connection>
+            <Connection>
+              <ConfigKey><Variable name="Group"/>,cue_set</ConfigKey>
+              <ButtonState>RightButton</ButtonState>
+            </Connection>
+            <Connection>
+              <ConfigKey><Variable name="Group"/>,play_latched</ConfigKey>
+              <ConnectValueFromWidget>false</ConnectValueFromWidget>
+            </Connection>
+          </PlayButton>
+          <PushButton>
+            <TooltipId>sync_enabled</TooltipId>
+            <ObjectName>ClubSync</ObjectName>
+            <Size>40me,40f</Size>
+            <NumberStates>2</NumberStates>
+            <RightClickIsPushButton>true</RightClickIsPushButton>
+            <State>
+              <Number>0</Number>
+              <Text>Sync</Text>
+              <Alignment>center</Alignment>
+            </State>
+            <State>
+              <Number>1</Number>
+              <Text>Sync</Text>
+              <Alignment>center</Alignment>
+            </State>
+            <Connection>
+              <ConfigKey><Variable name="Group"/>,sync_enabled</ConfigKey>
+              <ButtonState>LeftButton</ButtonState>
+            </Connection>
+            <Connection>
+              <ConfigKey><Variable name="Group"/>,sync_leader</ConfigKey>
+              <ButtonState>RightButton</ButtonState>
+            </Connection>
+          </PushButton>
+        </Children>
+      </WidgetGroup>
+    </Children>
+  </WidgetGroup>
+</Template>

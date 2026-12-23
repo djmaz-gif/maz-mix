@@ -87,7 +87,7 @@ bool WaveformRendererEndOfTrack::preprocessInner() {
 
     const double alpha = std::clamp(criticalIntensity * blinkIntensity, 0.0, 1.0);
 
-    QSizeF size(m_pWaveformRenderer->getWidth(), m_pWaveformRenderer->getHeight());
+    QSizeF size(m_pWaveformRenderer->getLength(), m_pWaveformRenderer->getBreadth());
     float r, g, b, a;
     getRgbF(m_color, &r, &g, &b, &a);
 
