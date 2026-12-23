@@ -11,8 +11,6 @@ jobs:
         include:
           - {os: macos-15-intel, id: 17686100442}
           - {os: macos-15, id: 17684600495}
-          - {os: macos-14, id: 17684600495}
-          - {os: macos-26, id: 17684600495}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     env:
@@ -21,7 +19,7 @@ jobs:
       - shell: bash {0}
         run: |
           gh api repos/$GITHUB_REPOSITORY/actions/artifacts/${{ matrix.id }}/zip > a.dmg; ls -l a.dmg
-          hdiutil attach -nobrowse -mountpoint /tmp/m a.dmg < /dev/null | tail -2
+          yes | PAGER=cat hdiutil attach -nobrowse -mountpoint /tmp/m a.dmg | tail -2
           cp -R "/tmp/m/MaZ Mix.app" /Applications/
           codesign -d --entitlements - "/Applications/MaZ Mix.app" 2>&1 | grep -c sandbox
           open "/Applications/MaZ Mix.app"; sleep 40; screencapture -x 1.png
