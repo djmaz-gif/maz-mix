@@ -19,3 +19,40 @@ jobs:
       publish: false
       branch: ${{ github.ref_name }}
       ref: ${{ github.sha }}
+
+  # Démarre vraiment l'appli fabriquée sur un Mac, et vérifie que ses réglages sont créés.
+  lancement-mac:
+    needs: fabrication
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-15
+            puce: arm64
+          - os: macos-15-intel
+            puce: x86_64
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: "*-${{ matrix.puce }}.dmg"
+          path: dmg
+      - name: "Démarrer MaZ Mix"
+        run: |
+          DMG="$(find dmg -type f -name '*.dmg' | head -1)"
+          hdiutil attach -nobrowse -mountpoint /tmp/mazmix "$DMG" < /dev/null
+          cp -R "/tmp/mazmix/MaZ Mix.app" /Applications/
+          open "/Applications/MaZ Mix.app"
+          sleep 45
+          screencapture -x lancement.png || true
+          REGLAGES="$HOME/Library/Application Support/MaZ Mix"
+          ls -la "$REGLAGES"
+          tail -40 "$REGLAGES/mixxx.log"
+          pgrep -x "MaZ Mix"
+          test -s "$REGLAGES/mixxxdb.sqlite"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: capture-${{ matrix.puce }}
+          path: lancement.png

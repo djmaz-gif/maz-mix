@@ -90,6 +90,10 @@ CmdlineArgs::CmdlineArgs()
                   QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation)
                           .append("/Library/Application Support/Mixxx"))
 #else
+          // MaZ Mix uses its own directory on macOS, never the one of Mixxx:
+          //     ~/Library/Application Support/MaZ Mix
+          // The container of Mixxx ("org.mixxx.mixxx") belongs to another app
+          // and macOS does not let us create or open it.
 
           // TODO(XXX) Trailing slash not needed anymore as we switches from String::append
           // to QDir::filePath elsewhere in the code. This is candidate for removal.

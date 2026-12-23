@@ -34,10 +34,6 @@ class Sandbox {
     static void setPermissionsFilePath(const QString& permissionsFile);
     static void shutdown();
 
-#ifdef Q_OS_MACOS
-    static QString migrateOldSettings();
-#endif
-
     // Checks if the given settings path is accessible. If the path does not
     // exist, attempts to create it. If it is unwritable, prompts the user to
     // select a new location via a file dialog.
