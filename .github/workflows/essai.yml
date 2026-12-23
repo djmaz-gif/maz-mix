@@ -10,23 +10,14 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
-      - run: |
-          set -x
-          gh api repos/$GITHUB_REPOSITORY/actions/artifacts/17663559665/zip > a.zip
-          unzip -q a.zip; find . -name "*.dmg"
-          hdiutil attach -nobrowse -mountpoint /tmp/m "$(find . -name '*.dmg' | head -1)" < /dev/null | tail -2
+      - shell: bash {0}
+        run: |
+          gh api repos/$GITHUB_REPOSITORY/actions/artifacts/17684600495/zip > a.zip
+          unzip -q a.zip; hdiutil attach -nobrowse -mountpoint /tmp/m "$(find . -name '*.dmg' | head -1)" < /dev/null | tail -2
           cp -R "/tmp/m/MaZ Mix.app" /Applications/
-          APP="/Applications/MaZ Mix.app"; BIN="$APP/Contents/MacOS/MaZ Mix"
-          codesign -d --entitlements - "$APP" 2>&1 | head -60; codesign -dv "$APP" 2>&1
-          shot() { screencapture -x $1.png || true; ls -d ~/Library/Containers/*ixxx* ~/Library/Containers/fr.mga* "$HOME/Library/Application Support/"*M*i* 2>&1; find ~/Library/Containers/org.mixxx.mixxx ~/Library/Containers/fr.mgacreation.mazmix "$HOME/Library/Application Support/MaZ Mix" -name "mixxx*" 2>/dev/null; pkill -9 "MaZ Mix"; sleep 2; }
-          echo "=== 1 tel quel"; open "$APP"; sleep 30; shot 1
-          echo "=== 2 tel quel, reglages dans son conteneur"
-          D="$HOME/Library/Containers/fr.mgacreation.mazmix/Data/Library/Application Support/MaZ Mix"; mkdir -p "$D"
-          open "$APP" --args --settings-path "$D"; sleep 30; shot 2
-          echo "=== 3 signe sans bac a sable"
-          codesign --force --deep --sign - "$APP"; open "$APP"; sleep 30; shot 3
-          for f in $(find ~/Library -name mixxx.log 2>/dev/null | tr ' ' '?'); do echo "$f"; tail -15 "$f"; done
-        shell: bash {0}
+          open "/Applications/MaZ Mix.app"; sleep 40; screencapture -x 1.png
+          R="$HOME/Library/Application Support/MaZ Mix"; ls -la "$R"; tail -40 "$R/mixxx.log"; pgrep -lx "MaZ Mix"
+          sleep 20; screencapture -x 2.png; ls ~/Library/Logs/DiagnosticReports
       - uses: actions/upload-artifact@v4
         if: always()
         with:
