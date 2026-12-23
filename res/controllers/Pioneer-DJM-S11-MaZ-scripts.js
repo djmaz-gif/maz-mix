@@ -12,7 +12,8 @@
 //   effets logiciels FX1 / FX2, et les 8 pads de chaque côté :
 //
 //   HOT CUE          : 8 hot cues           (SHIFT + pad : effacer)
-//   SHIFT + HOT CUE  : 8 boucles enregistrées (SHIFT + pad : effacer)
+//   SHIFT + HOT CUE  : 8 boucles enregistrées, pad vide = enregistrer la boucle
+//                      (SHIFT + pad : effacer)
 //   ROLL             : loop roll 1/16 à 8 temps
 //   SHIFT + ROLL     : STEMS - pads 1-4 : couper / remettre batterie, basse,
 //                      mélodie, voix ; pads 5-8 : effet rapide sur chaque stem
@@ -21,7 +22,8 @@
 //                      1, 2, 4, 8 temps)
 //   SHIFT + SLICER   : tonalité (pads 1-4 : +1 à +4 demi-tons, 5-8 : -1 à -4,
 //                      SHIFT + pad : tonalité d'origine)
-//   SAMPLER          : 8 échantillons (SHIFT + pad : arrêt)
+//   SAMPLER          : 8 échantillons, pad vide = charger le morceau choisi
+//                      (SHIFT + pad : arrêt)
 //   SHIFT + SAMPLER  : STEMS aussi (accès rapide, même disposition)
 // ============================================================================
 
@@ -43,6 +45,9 @@ DJMS11.BOUTONS_MODE = {
 };
 DJMS11.ROLLS = ["0.0625", "0.125", "0.25", "0.5", "1", "2", "4", "8"];
 DJMS11.SAUTS = [1, 2, 4, 8];
+
+// Les boucles Serato sont rangées à part des hot cues : emplacements 9 à 16
+DJMS11.PREMIERE_BOUCLE = 9;
 
 DJMS11.shift = false;
 DJMS11.mode = {1: "HOTCUE", 2: "HOTCUE"};
@@ -71,6 +76,11 @@ DJMS11.init = function(_id, _debug) {
     if (typeof engine.getSetting === "function") {
         DJMS11.mixageLogiciel = !!engine.getSetting("mixageLogiciel");
     }
+    // les pads SAMPLER ont besoin de 16 échantillons, même si l'écran en montre moins
+    if (engine.getValue("[App]", "num_samplers") < 16) {
+        engine.setValue("[App]", "num_samplers", 16);
+    }
+    DJMS11.ecouterInconnus();
     for (var p = 1; p <= 2; p++) {
         DJMS11.changerMode(p, "HOTCUE");
         engine.makeConnection("[Channel" + p + "]", "sync_enabled", DJMS11.ledSync);
@@ -176,8 +186,9 @@ DJMS11.changerMode = function(p, mode) {
         DJMS11.allumer(cp, i, false);
     }
     if (mode === "HOTCUE" || mode === "SAVEDLOOP") {
-        for (i = 1; i <= 8; i++) {
-            lier(g, "hotcue_" + i + "_status", i - 1);
+        var decalage = mode === "SAVEDLOOP" ? DJMS11.PREMIERE_BOUCLE : 1;
+        for (i = 0; i < 8; i++) {
+            lier(g, "hotcue_" + (i + decalage) + "_status", i);
         }
     } else if (mode === "STEMS" || mode === "STEMS2") {
         for (i = 1; i <= 4; i++) {
@@ -198,6 +209,56 @@ DJMS11.changerMode = function(p, mode) {
     }
 };
 
+// Certaines tables Pioneer envoient d'autres notes selon le mode des pads, par
+// groupes de 16 (8 pads, puis 8 avec SHIFT). Ce tableau suit l'usage des
+// contrôleurs Pioneer pour Serato ; à confirmer sur la S11.
+DJMS11.BANQUES = {
+    1: "ROLL", 2: "SLICER", 3: "SAMPLER", 4: "SAVEDLOOP", 5: "SAVEDLOOP",
+};
+// Canal MIDI (0-15) des pads -> platine
+DJMS11.PADS_PLATINE = {7: 1, 8: 2, 9: 1, 10: 2};
+
+// Notes que le fichier XML ne connaît pas : on les note dans mixxx.log, et on
+// joue celles des pads.
+DJMS11.messageInconnu = function(statut, note, valeur) {
+    console.warn("DJMS11 recu " + statut.toString(16) + " " + note.toString(16) +
+        " valeur " + valeur);
+    var canal = statut & 0x0F;
+    var banque = DJMS11.BANQUES[note >> 4];
+    var p = DJMS11.PADS_PLATINE[canal];
+    if (!p || !banque || (statut & 0xF0) === 0xB0) {
+        return;
+    }
+    // une note relâchée peut arriver en 0x8n ou en 0x9n avec la valeur 0
+    if ((statut & 0xF0) === 0x80) {
+        valeur = 0;
+    }
+    if (DJMS11.mode[p] !== banque) {
+        DJMS11.changerMode(p, banque);
+    }
+    DJMS11.pad(p === 1 ? 7 : 8, note % 16, valeur);
+};
+
+DJMS11.ecouterInconnus = function() {
+    var ecouter = function(statut, note) {
+        midi.makeInputHandler(statut, note, function(_canal, _note, valeur) {
+            DJMS11.messageInconnu(statut, note, valeur);
+        });
+    };
+    // pads : notes 0x10 et plus ; changements de mode : canaux 12 à 15
+    [0x97, 0x98, 0x99, 0x9A].forEach(function(statut) {
+        for (var n = 0x10; n < 0x80; n++) {
+            ecouter(statut, n);
+            ecouter(statut - 0x10, n);
+        }
+    });
+    [0x9B, 0x9C, 0x9D, 0x9E].forEach(function(statut) {
+        for (var n = 0; n < 0x80; n++) {
+            ecouter(statut, n);
+        }
+    });
+};
+
 // Tous les pads arrivent ici (notes 0-7, et 8-15 avec SHIFT)
 DJMS11.pad = function(canal, note, valeur, _statut, _groupe) {
     var p = canal === 7 ? 1 : 2;  // canaux MIDI 8 et 9 (0-indexés : 7 et 8)
@@ -211,11 +272,9 @@ DJMS11.pad = function(canal, note, valeur, _statut, _groupe) {
     if (mode === "HOTCUE") {
         engine.setValue(g, "hotcue_" + (n + 1) + (avecShift ? "_clear" : "_activate"), appui ? 1 : 0);
     } else if (mode === "SAVEDLOOP") {
-        if (avecShift) {
-            engine.setValue(g, "hotcue_" + (n + 1) + "_clear", appui ? 1 : 0);
-        } else if (appui) {
-            engine.setValue(g, "hotcue_" + (n + 1) + "_activateloop", 1);
-        }
+        // rejoue la boucle du pad, ou en enregistre une ici si le pad est vide
+        engine.setValue(g, "hotcue_" + (n + DJMS11.PREMIERE_BOUCLE) +
+            (avecShift ? "_clear" : "_activateloop"), appui ? 1 : 0);
     } else if (mode === "ROLL") {
         engine.setValue(g, "beatlooproll_" + DJMS11.ROLLS[n] + "_activate", appui ? 1 : 0);
     } else if (mode === "STEMS" || mode === "STEMS2") {
@@ -260,7 +319,10 @@ DJMS11.pad = function(canal, note, valeur, _statut, _groupe) {
         DJMS11.allumer(DJMS11.canalPads(p), note, appui);
     } else if (mode === "SAMPLER") {
         var s = "[Sampler" + ((p - 1) * 8 + n + 1) + "]";
-        if (appui) {
+        if (appui && !avecShift && !engine.getValue(s, "track_loaded")) {
+            // pad vide : on y charge le morceau choisi dans la bibliothèque
+            engine.setValue(s, "LoadSelectedTrack", 1);
+        } else if (appui) {
             engine.setValue(s, avecShift ? "cue_gotoandstop" : "cue_gotoandplay", 1);
         }
     }

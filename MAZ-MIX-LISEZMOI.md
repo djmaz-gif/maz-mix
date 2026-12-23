@@ -91,12 +91,12 @@ timecode, branché dans les entrées PHONO / LINE de la table.
 | Mode | Pads 1 à 8 | Avec SHIFT |
 |---|---|---|
 | HOT CUE | Hot cues 1 à 8 | Effacer le hot cue |
-| SHIFT + HOT CUE | Boucles enregistrées 1 à 8 | Effacer |
+| SHIFT + HOT CUE | Boucles enregistrées 1 à 8 (pad vide : enregistre la boucle) | Effacer |
 | ROLL | Loop roll 1/16, 1/8, 1/4, 1/2, 1, 2, 4, 8 temps | - |
 | SHIFT + ROLL | **STEMS** : pads 1-4 couper / remettre batterie, basse, mélodie, voix ; pads 5-8 effet rapide sur chaque stem | Pads 1-4 : solo du stem ; pad 5 : tout remettre |
 | SLICER | Saut : pads 1-4 en arrière, 5-8 en avant (1, 2, 4, 8 temps) | - |
 | SHIFT + SLICER | Tonalité : pads 1-4 +1 à +4 demi-tons, 5-8 -1 à -4 | Tonalité d'origine |
-| SAMPLER | Échantillons 1 à 8 (9 à 16 à droite) | Arrêter l'échantillon |
+| SAMPLER | Échantillons 1 à 8 (9 à 16 à droite) ; pad vide : charge le morceau choisi | Arrêter l'échantillon |
 | SHIFT + SAMPLER | **STEMS** (même disposition) | idem |
 
 ## Les stems
