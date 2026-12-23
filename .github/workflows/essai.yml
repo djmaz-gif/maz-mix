@@ -10,7 +10,6 @@ jobs:
       matrix:
         include:
           - {os: macos-15-intel, id: 17686100442}
-          - {os: macos-15, id: 17684600495}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     env:
@@ -22,7 +21,7 @@ jobs:
           yes | PAGER=cat hdiutil attach -nobrowse -mountpoint /tmp/m a.dmg | tail -2
           cp -R "/tmp/m/MaZ Mix.app" /Applications/
           codesign -d --entitlements - "/Applications/MaZ Mix.app" 2>&1 | grep -c sandbox
-          open "/Applications/MaZ Mix.app"; sleep 40; screencapture -x 1.png
+          open "/Applications/MaZ Mix.app"; sleep 20; screencapture -x 1.png
           R="$HOME/Library/Application Support/MaZ Mix"; ls -la "$R"; tail -40 "$R/mixxx.log"; pgrep -lx "MaZ Mix"
-          sleep 15; screencapture -x 2.png; ls ~/Library/Logs/DiagnosticReports
+          osascript -e "tell application \"System Events\" to key code 53"; sleep 25; screencapture -x 2.png; tail -25 "$R/mixxx.log"; pgrep -lx "MaZ Mix"; ls ~/Library/Logs/DiagnosticReports
           for i in 1 2; do sips -Z 700 $i.png --out p$i.jpg -s format jpeg -s formatOptions 40 >/dev/null; echo "IMG$i $(base64 -i p$i.jpg | tr -d '\n')"; done
