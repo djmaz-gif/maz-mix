@@ -65,8 +65,8 @@ Platine, Cue / Lecture / Sync. Variables : Group, DeckStart, DeckEnd, DeckColor
             <SetVariable name="Name">ClubOption</SetVariable>
             <SetVariable name="Size">20me,22f</SetVariable>
             <SetVariable name="Text">Vinyle</SetVariable>
-            <SetVariable name="Tip">show_vinylcontrol</SetVariable>
-            <SetVariable name="ConfigKey">[Skin],show_vinylcontrol</SetVariable>
+            <SetVariable name="Tip">vinylcontrol_enabled</SetVariable>
+            <SetVariable name="ConfigKey"><Variable name="Group"/>,vinylcontrol_enabled</SetVariable>
           </Template>
         </Children>
       </WidgetGroup>

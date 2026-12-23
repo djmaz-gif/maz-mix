@@ -921,6 +921,11 @@ void DlgPrefSound::queryClicked() {
     ScopedWaitCursor cursor;
     m_pSoundManager->clearAndQueryDevices();
     updateAPIs();
+    // This has closed all devices. Without opening them again the decks would
+    // stand still if the user leaves the dialog without applying anything.
+    if (m_pSoundManager->setupDevices() != SoundDeviceStatus::Ok) {
+        qWarning() << "DlgPrefSound: could not open the sound devices again";
+    }
 }
 
 /// Slot called when the "Reset to Defaults" button is clicked.
