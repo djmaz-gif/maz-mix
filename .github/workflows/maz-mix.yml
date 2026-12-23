@@ -1,0 +1,21 @@
+# Fabrique MaZ Mix pour Mac Apple Silicon, Mac Intel et Windows.
+# GitHub > onglet Actions > « MaZ Mix - fabrication » > Run workflow.
+# Compter 1 h à 1 h 30. Les fichiers (.dmg, .msi) sont en bas de la page, rubrique Artifacts.
+name: MaZ Mix - fabrication
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+  actions: write
+
+jobs:
+  fabrication:
+    uses: ./.github/workflows/build.yml
+    with:
+      publish: false
+      branch: ${{ github.ref_name }}
+      ref: ${{ github.sha }}
