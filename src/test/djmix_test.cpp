@@ -454,7 +454,7 @@ TEST_F(DjMixEngineTest, MixesOnTheBeatAndReturnsToOriginalTempo) {
 
     // Back to the original tempo, all faders open again
     ASSERT_TRUE(runUntil(
-            [this] { return control(m_sGroup2, "rate_ratio") == 1.0; }, 30));
+            [] { return control(m_sGroup2, "rate_ratio") == 1.0; }, 30));
     EXPECT_FALSE(isFading());
     for (const QString& group : {m_sGroup1, m_sGroup2}) {
         EXPECT_DOUBLE_EQ(1.0, control(group, "volume"));
