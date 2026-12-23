@@ -42,7 +42,7 @@ jobs:
           ID="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts" \
             --jq '[.artifacts[] | select(.name | endswith("-${{ matrix.puce }}.dmg"))][0].id')"
           gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$ID/zip" > mazmix.dmg
-          hdiutil attach -nobrowse -mountpoint /tmp/mazmix mazmix.dmg < /dev/null
+          (yes || true) | PAGER=cat hdiutil attach -nobrowse -mountpoint /tmp/mazmix mazmix.dmg > /dev/null
           cp -R "/tmp/mazmix/MaZ Mix.app" /Applications/
           open "/Applications/MaZ Mix.app"
           sleep 45
