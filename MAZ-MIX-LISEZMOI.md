@@ -110,6 +110,28 @@ Pour les fabriquer : dans **MaZ Tri**, sélectionne des morceaux, clic droit >
 chaque original (qui n'est pas modifié), avec les mêmes tags, BPM, clé, cues et
 pochette.
 
+## L'automix « Mix DJ »
+
+Glisse tes morceaux dans **Auto DJ**, choisis le mode **Mix DJ** (choisi par
+défaut) et active l'Auto DJ. Pour chaque enchaînement, MaZ Mix :
+
+- cale le tempo du morceau entrant (jusqu'à 8 %, tonalité conservée), puis
+  revient doucement à son tempo d'origine après le mix ;
+- démarre sur un temps, au début d'une phrase de 16 temps ;
+- échange les basses au milieu du mix, à l'EQ ou avec les stems ;
+- avec un fichier stems, fait sortir la voix avant que l'autre n'entre ;
+- si les tempos sont trop éloignés, lance le morceau suivant d'un coup et coupe
+  le précédent en 4 temps ;
+- sans grille de temps, fait un fondu simple.
+
+La durée est arrondie à 8, 16, 32 ou 64 temps. Le bouton **Fondu** lance le mix
+à la prochaine mesure. Pour un départ bien calé, pose ton premier hot cue sur un
+premier temps : les phrases sont comptées à partir de lui.
+
+Avec la DJM-S11, laisse les faders des voies ouverts et le crossfader au centre :
+MaZ Mix règle le niveau de chaque platine avant la table. Le contrôle vinyle est
+désactivé quand l'automix démarre, réactive-le ensuite pour scratcher.
+
 ## État et retours attendus
 
 Le mapping DJM-S11 a été écrit d'après la liste officielle des messages MIDI
