@@ -92,8 +92,10 @@ double SeratoTags::guessTimingOffsetMillis(
             return 0;
         }
         bool timingOffsetGuessed = false;
+        // The display name is "<kDisplayName> <version>", only compare the
+        // beginning. Otherwise the offset is never applied.
 #if defined(__COREAUDIO__)
-        if (primaryDecoderName == mixxx::SoundSourceProviderCoreAudio::kDisplayName) {
+        if (primaryDecoderName.startsWith(mixxx::SoundSourceProviderCoreAudio::kDisplayName)) {
             DEBUG_ASSERT(!timingOffsetGuessed);
             DEBUG_ASSERT(timingOffset == 0);
 
@@ -121,13 +123,13 @@ double SeratoTags::guessTimingOffsetMillis(
 #if defined(__MAD__) || defined(__FFMPEG__)
         bool usingMadOrFFmpeg = false;
 #if defined(__MAD__)
-        if (primaryDecoderName == mixxx::SoundSourceProviderMp3::kDisplayName) {
+        if (primaryDecoderName.startsWith(mixxx::SoundSourceProviderMp3::kDisplayName)) {
             DEBUG_ASSERT(!usingMadOrFFmpeg);
             usingMadOrFFmpeg = true;
         }
 #endif
 #if defined(__FFMPEG__)
-        if (primaryDecoderName == mixxx::SoundSourceProviderFFmpeg::kDisplayName) {
+        if (primaryDecoderName.startsWith(mixxx::SoundSourceProviderFFmpeg::kDisplayName)) {
             DEBUG_ASSERT(!usingMadOrFFmpeg);
             usingMadOrFFmpeg = true;
         }

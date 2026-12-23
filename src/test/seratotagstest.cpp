@@ -4,6 +4,7 @@
 #include <QFile>
 
 #include "test/mixxxtest.h"
+#include "test/soundsourceproviderregistration.h"
 #include "track/serato/tags.h"
 #include "util/color/predefinedcolorpalettes.h"
 
@@ -40,6 +41,26 @@ class SeratoTagsTest : public testing::Test {
         EXPECT_EQ(displayedColor, actualDisplayedColor);
     }
 };
+
+class SeratoTagsTimingOffsetTest : public MixxxTest, SoundSourceProviderRegistration {
+};
+
+TEST_F(SeratoTagsTimingOffsetTest, Mp3) {
+    // Apple CoreAudio needs a real file to determine the offset
+#if !defined(__APPLE__)
+    const auto offsetMillis = [](const QString& fileType, int sampleRate) {
+        return mixxx::SeratoTags::guessTimingOffsetMillis(
+                QStringLiteral("track.") + fileType,
+                fileType,
+                mixxx::audio::SignalInfo(
+                        mixxx::audio::ChannelCount::stereo(),
+                        mixxx::audio::SampleRate(sampleRate)));
+    };
+    EXPECT_EQ(-26, offsetMillis("mp3", 44100));
+    EXPECT_EQ(-24, offsetMillis("mp3", 48000));
+    EXPECT_EQ(0, offsetMillis("flac", 44100));
+#endif
+}
 
 TEST_F(SeratoTagsTest, TrackColorConversionRoundtripWithKnownStoredColor) {
     trackColorRoundtripWithKnownStoredColor(
