@@ -124,7 +124,7 @@ défaut) et active l'Auto DJ. Pour chaque enchaînement, MaZ Mix :
   le précédent en 4 temps ;
 - sans grille de temps, fait un fondu simple.
 
-La durée est arrondie à 8, 16, 32 ou 64 temps. Le bouton **Fondu** lance le mix
+La durée est arrondie à 8, 16, 32 ou 64 temps. Le bouton **Atténue** lance le mix
 à la prochaine mesure. Pour un départ bien calé, pose ton premier hot cue sur un
 premier temps : les phrases sont comptées à partir de lui.
 
