@@ -233,6 +233,9 @@ class AutoDJProcessorTest : public LibraryTest {
                 pPlayerManager.data(),
                 trackCollectionManager(),
                 m_iAutoDJPlaylistId));
+        // These tests cover the crossfader based modes, see djmix_test.cpp for
+        // TransitionMode::DjMix, which is the default.
+        pProcessor->setTransitionMode(AutoDJProcessor::TransitionMode::FullIntroOutro);
     }
 
     virtual ~AutoDJProcessorTest() {

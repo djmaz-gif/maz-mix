@@ -123,7 +123,15 @@ DlgAutoDJ::DlgAutoDJ(WLibrary* parent,
     QString labelTransitionTooltip = tr(
             // "sec" as in seconds
             "Seconds");
-    QString fadeModeTooltip = tr(
+    const QString djMixTooltip = QStringLiteral(
+            "Mix DJ :\n"
+            "Cale le tempo et les temps, démarre sur une phrase, échange les basses\n"
+            "au milieu du mix et utilise les stems si le morceau en a.\n"
+            "La durée choisie est arrondie à 8, 16, 32 ou 64 temps.\n"
+            "Si les tempos sont trop éloignés, le morceau suivant est lancé d'un coup.\n"
+            "\n");
+    QString fadeModeTooltip = djMixTooltip +
+            tr(
             "Auto DJ Fade Modes\n"
             "\n"
             "Full Intro + Outro:\n"
@@ -174,6 +182,8 @@ DlgAutoDJ::DlgAutoDJ(WLibrary* parent,
             this,
             &DlgAutoDJ::transitionSliderChanged);
 
+    fadeModeCombobox->addItem(QStringLiteral("Mix DJ"),
+            static_cast<int>(AutoDJProcessor::TransitionMode::DjMix));
     fadeModeCombobox->addItem(tr("Full Intro + Outro"),
             static_cast<int>(AutoDJProcessor::TransitionMode::FullIntroOutro));
     fadeModeCombobox->addItem(tr("Fade At Outro Start"),

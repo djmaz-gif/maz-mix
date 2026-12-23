@@ -1,5 +1,8 @@
 #include "library/autodj/autodjprocessor.h"
 
+#include <algorithm>
+#include <cmath>
+
 #include "engine/channels/enginedeck.h"
 #include "mixer/basetrackplayer.h"
 #include "mixer/playermanager.h"
@@ -16,6 +19,8 @@ const char* kTransitionPreferenceName = "Transition";
 const char* kTransitionModePreferenceName = "TransitionMode";
 constexpr double kTransitionPreferenceDefault = 10.0;
 constexpr double kKeepPosition = -1.0;
+// Duration of the return to the original tempo after a DJ mix
+constexpr double kTempoReturnSeconds = 20.0;
 
 // A track needs to be longer than two callbacks to not stop AutoDJ
 constexpr double kMinimumTrackDurationSec = 0.2;
@@ -156,6 +161,14 @@ AutoDJProcessor::AutoDJProcessor(
           m_eState(ADJ_DISABLED),
           m_transitionProgress(0.0),
           m_transitionTime(kTransitionPreferenceDefault),
+          m_transitionMode(TransitionMode::DjMix),
+          m_crossfaderStartCenter(false),
+          m_djMixActive(false),
+          m_djMixToDeckWasPlaying(false),
+          m_pTempoReturnDeck(nullptr),
+          m_tempoReturnBegin(0.0),
+          m_tempoReturnEnd(0.0),
+          m_tempoReturnFromRate(1.0),
           m_pPlayerManager(pPlayerManager),
           m_coCrossfader(QStringLiteral("[Master]"), QStringLiteral("crossfader")),
           m_coCrossfaderReverse(QStringLiteral("[Mixer Profile]"), QStringLiteral("xFaderReverse")),
@@ -197,7 +210,7 @@ AutoDJProcessor::AutoDJProcessor(
 
     m_transitionMode = m_pConfig->getValue(
             ConfigKey(kPreferenceGroup, kTransitionModePreferenceName),
-            TransitionMode::FullIntroOutro);
+            TransitionMode::DjMix);
 }
 
 void AutoDJProcessor::slotNumberOfDecksChanged(int decks) {
@@ -257,6 +270,11 @@ void AutoDJProcessor::fadeNow() {
     DeckAttributes* pFromDeck;
     DeckAttributes* pToDeck;
 
+    if (m_transitionMode == TransitionMode::DjMix && crossfader == 0.0) {
+        // The crossfader is centered, it doesn't tell which deck is the main one
+        crossfader = pRightDeck->isFromDeck ? 1.0 : -1.0;
+    }
+
     if (pLeftDeck->isPlaying() &&
             (!pRightDeck->isPlaying() || crossfader < 0.0)) {
         pFromDeck = pLeftDeck;
@@ -284,6 +302,16 @@ void AutoDJProcessor::fadeNow() {
         // This happens only if the user has changed deck orientation to such deck.
         toggleAutoDJ(false);
         emit autoDJError(ADJ_NOT_TWO_DECKS);
+        return;
+    }
+
+    if (m_transitionMode == TransitionMode::DjMix) {
+        if (pFromDeck->loading || pToDeck->loading) {
+            return;
+        }
+        // A changing tempo would move the transition again
+        m_pTempoReturnDeck = nullptr;
+        calculateDjMix(pFromDeck, pToDeck, true, false);
         return;
     }
 
@@ -416,6 +444,11 @@ AutoDJProcessor::AutoDJError AutoDJProcessor::toggleAutoDJ(bool enable) {
         }
         // Auto-DJ needs at least two decks
         DEBUG_ASSERT(m_decks.size() > 1);
+
+        if (m_transitionMode == TransitionMode::DjMix) {
+            djmix::DeckControls::disableVinylControl(pLeftDeck->group);
+            djmix::DeckControls::disableVinylControl(pRightDeck->group);
+        }
 
         // TODO: This is a total band aid for making Auto DJ work with four decks.
         // We should design a nicer way to handle this.
@@ -595,7 +628,7 @@ AutoDJProcessor::AutoDJError AutoDJProcessor::toggleAutoDJ(bool enable) {
             m_eState = ADJ_ENABLE_P1LOADED;
 
             // Move crossfader to the left.
-            setCrossfader(-1.0);
+            setCrossfaderToDeck(*pLeftDeck);
 
             // Load track into the left deck and play. Once it starts playing,
             // we will receive a playerPositionChanged update for deck 1 which
@@ -609,12 +642,12 @@ AutoDJProcessor::AutoDJError AutoDJProcessor::toggleAutoDJ(bool enable) {
                 // Load track into the right deck.
                 emitLoadTrackToPlayer(nextTrack, pRightDeck->group, false);
                 // Move crossfader to the left.
-                setCrossfader(-1.0);
+                setCrossfaderToDeck(*pLeftDeck);
             } else {
                 // Load track into the left deck.
                 emitLoadTrackToPlayer(nextTrack, pLeftDeck->group, false);
                 // Move crossfader to the right.
-                setCrossfader(1.0);
+                setCrossfaderToDeck(*pRightDeck);
             }
         }
         emitAutoDJStateChanged(m_eState);
@@ -633,6 +666,7 @@ AutoDJProcessor::AutoDJError AutoDJProcessor::toggleAutoDJ(bool enable) {
         for (const auto& pDeck : m_decks) {
             pDeck->disconnect(this);
         }
+        releaseDjMix();
         if (m_pConfig->getValue<bool>(ConfigKey(kPreferenceGroup,
                     QStringLiteral("center_xfader_when_disabling")))) {
             m_coCrossfader.set(0);
@@ -808,10 +842,9 @@ void AutoDJProcessor::playerPositionChanged(DeckAttributes* pAttributes,
         // and do not load the next track.
         if (!otherDeckPlaying && otherDeck->isFromDeck) {
             // Force crossfader all the way to the (non fading) toDeck.
-            if (m_eState == ADJ_RIGHT_FADING) {
-                setCrossfader(-1.0);
-            } else {
-                setCrossfader(1.0);
+            setCrossfaderToDeck(*thisDeck);
+            if (m_djMixActive) {
+                finishDjMix(otherDeck, thisDeck);
             }
             if (kLogger.debugEnabled()) {
                 kLogger.debug() << "playerPositionChanged" << thisDeck->group
@@ -830,6 +863,17 @@ void AutoDJProcessor::playerPositionChanged(DeckAttributes* pAttributes,
             emitAutoDJStateChanged(m_eState);
             return;
         }
+    }
+
+    if (!m_djMixActive && otherDeck->pMixControls && !otherDeckPlaying) {
+        // The outgoing track of the last DJ mix is silent by now, its faders
+        // can be moved without being heard.
+        otherDeck->pMixControls->restoreLevels();
+        otherDeck->pMixControls->restoreRateRatio();
+        otherDeck->pMixControls.reset();
+    }
+    if (thisDeckPlaying) {
+        updateTempoReturn(thisDeck, thisPlayPosition);
     }
 
     const bool fromDeckAtFadeOrEnd = fromDeckReachedFadeOrEnd(
@@ -890,6 +934,13 @@ void AutoDJProcessor::playerPositionChanged(DeckAttributes* pAttributes,
                 m_transitionProgress = 0.0;
                 emitAutoDJStateChanged(m_eState);
 
+                if (m_transitionMode == TransitionMode::DjMix) {
+                    startDjMix(thisDeck, otherDeck);
+                    // Note: This is a DB call and takes long.
+                    removeLoadedTrackFromTopOfQueue(*otherDeck);
+                    return;
+                }
+
                 const double toDeckFadeDistance =
                         (thisDeck->fadeEndPos - thisDeck->fadeBeginPos) *
                         getEndSecond(thisDeck) / getEndSecond(otherDeck);
@@ -919,6 +970,11 @@ void AutoDJProcessor::playerPositionChanged(DeckAttributes* pAttributes,
                                     << "but not playing";
                 }
             }
+        }
+
+        if (m_djMixActive) {
+            updateDjMix(thisDeck, otherDeck, thisPlayPosition);
+            return;
         }
 
         double crossfaderTarget;
@@ -1404,6 +1460,11 @@ void AutoDJProcessor::calculateTransition(DeckAttributes* pFromDeck,
         return;
     }
 
+    if (m_transitionMode == TransitionMode::DjMix) {
+        calculateDjMix(pFromDeck, pToDeck, false, seekToStartPoint);
+        return;
+    }
+
     // Within this function, the outro refers to the outro of the currently
     // playing track and the intro refers to the intro of the next track.
 
@@ -1630,6 +1691,227 @@ void AutoDJProcessor::calculateTransition(DeckAttributes* pFromDeck,
     }
 }
 
+djmix::TrackInfo AutoDJProcessor::djMixTrackInfo(DeckAttributes* pDeck) const {
+    using mixxx::audio::FramePos;
+    djmix::TrackInfo info;
+    info.sampleRate = pDeck->sampleRate();
+    info.rateRatio = pDeck->rateRatio();
+    info.trackEnd = pDeck->trackEndPosition();
+    info.position = FramePos(info.trackEnd.value() * pDeck->playPosition());
+
+    const auto isInTrack = [&info](FramePos position) {
+        return position.isValid() && position.value() >= 0 && position <= info.trackEnd;
+    };
+
+    const TrackPointer pTrack = pDeck->getLoadedTrack();
+    FramePos firstSound = mixxx::audio::kStartFramePos;
+    FramePos lastSound = info.trackEnd;
+    if (pTrack) {
+        info.pBeats = pTrack->getBeats();
+        const QList<CuePointer> cues = pTrack->getCuePoints();
+        for (const CuePointer& pCue : cues) {
+            const FramePos position = pCue->getPosition();
+            if (pCue->getType() == mixxx::CueType::HotCue) {
+                // DJs set their cues on the first beat of a bar
+                if (isInTrack(position) &&
+                        (!info.downbeat.isValid() || position < info.downbeat)) {
+                    info.downbeat = position;
+                }
+            } else if (pCue->getType() == mixxx::CueType::N60dBSound) {
+                if (isInTrack(position)) {
+                    firstSound = position;
+                }
+                const FramePos end = pCue->getEndPosition();
+                if (isInTrack(end) && end > firstSound) {
+                    lastSound = end;
+                }
+            }
+        }
+        const FramePos lastLoud = djmix::findLastLoudPosition(*pTrack, info.trackEnd);
+        if (lastLoud.isValid() && lastLoud < lastSound) {
+            lastSound = lastLoud;
+        }
+    }
+
+    const FramePos introStart = pDeck->introStartPosition();
+    info.start = isInTrack(introStart) ? introStart : firstSound;
+    const FramePos introEnd = pDeck->introEndPosition();
+    if (isInTrack(introEnd) && introEnd > info.start) {
+        info.introEnd = introEnd;
+    }
+    const FramePos outroEnd = pDeck->outroEndPosition();
+    info.end = isInTrack(outroEnd) && outroEnd < lastSound ? outroEnd : lastSound;
+    const FramePos outroStart = pDeck->outroStartPosition();
+    if (isInTrack(outroStart)) {
+        info.outroStart = outroStart;
+        if (isInTrack(outroEnd) && outroEnd > outroStart) {
+            info.end = outroEnd;
+        }
+    }
+    return info;
+}
+
+void AutoDJProcessor::calculateDjMix(DeckAttributes* pFromDeck,
+        DeckAttributes* pToDeck,
+        bool now,
+        bool seekToStartPoint) {
+    const djmix::TrackInfo from = djMixTrackInfo(pFromDeck);
+    const djmix::TrackInfo to = djMixTrackInfo(pToDeck);
+    if (!from.sampleRate.isValid() || !to.sampleRate.isValid() ||
+            !from.trackEnd.isValid() || !to.trackEnd.isValid() ||
+            from.rateRatio <= 0 || to.rateRatio <= 0) {
+        return;
+    }
+
+    // Keep the position if the user has cued the incoming track, unless there
+    // is hardly anything left to play.
+    const bool keepToPosition = !seekToStartPoint && pToDeck->playPosition() < 0.75;
+    m_djMixPlan = djmix::makePlan(from, to, m_transitionTime, now, keepToPosition);
+
+    pFromDeck->fadeBeginPos = m_djMixPlan.fromBegin.value() / from.trackEnd.value();
+    pFromDeck->fadeEndPos = m_djMixPlan.fromEnd.value() / from.trackEnd.value();
+    pToDeck->startPos = m_djMixPlan.toStart.value() / to.trackEnd.value();
+    pToDeck->fadeBeginPos = 1.0;
+    pToDeck->fadeEndPos = 1.0;
+    pFromDeck->isFromDeck = true;
+    pToDeck->isFromDeck = false;
+
+    if (kLogger.debugEnabled()) {
+        kLogger.debug() << "calculateDjMix" << pFromDeck->group
+                        << "style" << static_cast<int>(m_djMixPlan.style)
+                        << "beats" << m_djMixPlan.beats
+                        << pFromDeck->fadeBeginPos << pFromDeck->fadeEndPos
+                        << pToDeck->startPos;
+    }
+}
+
+void AutoDJProcessor::startDjMix(DeckAttributes* pFromDeck, DeckAttributes* pToDeck) {
+    const bool fromDeckPlaying = pFromDeck->isPlaying();
+    m_djMixActive = true;
+    m_djMixToDeckWasPlaying = pToDeck->isPlaying();
+    m_pTempoReturnDeck = nullptr;
+    setCrossfader(0.0);
+
+    auto pFromControls = std::make_unique<djmix::DeckControls>(pFromDeck->group);
+    if (pFromDeck->pMixControls) {
+        pFromControls->inheritOriginalTempo(*pFromDeck->pMixControls);
+    }
+    pFromDeck->pMixControls = std::move(pFromControls);
+    pToDeck->pMixControls = std::make_unique<djmix::DeckControls>(pToDeck->group);
+
+    if (!m_djMixToDeckWasPlaying) {
+        if (std::abs(pToDeck->playPosition() - pToDeck->startPos) > 1e-9) {
+            pToDeck->setPlayPosition(pToDeck->startPos);
+        }
+        pToDeck->pMixControls->setLevels(djmix::incomingLevels(
+                m_djMixPlan, 0.0, pToDeck->pMixControls->hasStems()));
+    }
+    if (m_djMixPlan.style == djmix::Style::Beatmatched && fromDeckPlaying) {
+        pFromDeck->pMixControls->lead();
+        pToDeck->pMixControls->follow();
+    }
+    if (!m_djMixToDeckWasPlaying) {
+        pToDeck->play();
+    }
+}
+
+void AutoDJProcessor::updateDjMix(DeckAttributes* pFromDeck,
+        DeckAttributes* pToDeck,
+        double fromPlayPosition) {
+    VERIFY_OR_DEBUG_ASSERT(pFromDeck->pMixControls && pToDeck->pMixControls) {
+        pFromDeck->stop();
+        return;
+    }
+    const double length = pFromDeck->fadeEndPos - pFromDeck->fadeBeginPos;
+    const double progress = length > 0
+            ? std::clamp((fromPlayPosition - pFromDeck->fadeBeginPos) / length, 0.0, 1.0)
+            : 1.0;
+    m_transitionProgress = progress;
+
+    if (!m_djMixToDeckWasPlaying) {
+        pToDeck->pMixControls->setLevels(djmix::incomingLevels(
+                m_djMixPlan, progress, pToDeck->pMixControls->hasStems()));
+    }
+    pFromDeck->pMixControls->setLevels(djmix::outgoingLevels(
+            m_djMixPlan, progress, pFromDeck->pMixControls->hasStems()));
+
+    if (progress >= 1.0) {
+        // The next position update of the incoming track completes the transition
+        pFromDeck->stop();
+    }
+}
+
+void AutoDJProcessor::finishDjMix(DeckAttributes* pFromDeck, DeckAttributes* pToDeck) {
+    m_djMixActive = false;
+    // The controls of the outgoing deck are restored with the next position
+    // update, when the engine has certainly stopped it.
+    if (pFromDeck->pMixControls) {
+        pFromDeck->pMixControls->stopSync();
+    }
+    if (!pToDeck->pMixControls) {
+        return;
+    }
+    pToDeck->pMixControls->stopSync();
+    pToDeck->pMixControls->restoreLevels();
+
+    const double rateRatio = pToDeck->pMixControls->rateRatio();
+    const double duration = getEndSecond(pToDeck);
+    if (duration <= 0 ||
+            std::abs(rateRatio - pToDeck->pMixControls->originalRateRatio()) < 1e-6) {
+        pToDeck->pMixControls->restoreRateRatio();
+        pToDeck->pMixControls.reset();
+        return;
+    }
+    m_pTempoReturnDeck = pToDeck;
+    m_tempoReturnFromRate = rateRatio;
+    m_tempoReturnBegin = pToDeck->playPosition();
+    m_tempoReturnEnd = m_tempoReturnBegin + kTempoReturnSeconds / duration;
+}
+
+void AutoDJProcessor::updateTempoReturn(DeckAttributes* pDeck, double playPosition) {
+    if (m_pTempoReturnDeck != pDeck || m_eState != ADJ_IDLE || !pDeck->pMixControls) {
+        return;
+    }
+    const double progress = std::clamp((playPosition - m_tempoReturnBegin) /
+                    (m_tempoReturnEnd - m_tempoReturnBegin),
+            0.0,
+            1.0);
+    if (progress >= 1.0) {
+        m_pTempoReturnDeck = nullptr;
+        pDeck->pMixControls->restoreRateRatio();
+        pDeck->pMixControls.reset();
+        return;
+    }
+    const double originalRate = pDeck->pMixControls->originalRateRatio();
+    pDeck->pMixControls->setRateRatio(
+            m_tempoReturnFromRate + (originalRate - m_tempoReturnFromRate) * progress);
+}
+
+void AutoDJProcessor::releaseDjMix() {
+    m_djMixActive = false;
+    m_pTempoReturnDeck = nullptr;
+    for (const auto& pDeck : m_decks) {
+        if (!pDeck->pMixControls) {
+            continue;
+        }
+        pDeck->pMixControls->stopSync();
+        pDeck->pMixControls->restoreLevels();
+        if (!pDeck->isPlaying()) {
+            // Changing the tempo of a playing track now would be audible
+            pDeck->pMixControls->restoreRateRatio();
+        }
+        pDeck->pMixControls.reset();
+    }
+}
+
+void AutoDJProcessor::setCrossfaderToDeck(const DeckAttributes& deck) {
+    if (m_transitionMode == TransitionMode::DjMix) {
+        setCrossfader(0.0);
+    } else {
+        setCrossfader(deck.isLeft() ? -1.0 : 1.0);
+    }
+}
+
 void AutoDJProcessor::useFixedFadeTime(
         DeckAttributes* pFromDeck,
         DeckAttributes* pToDeck,
@@ -1685,6 +1967,13 @@ void AutoDJProcessor::playerTrackLoaded(DeckAttributes* pDeck, TrackPointer pTra
     }
 
     pDeck->loading = false;
+
+    if (pDeck->pMixControls && !m_djMixActive) {
+        // The faders have not been reset after the last DJ mix
+        pDeck->pMixControls->restoreLevels();
+        pDeck->pMixControls->restoreRateRatio();
+        pDeck->pMixControls.reset();
+    }
 
     // Since the end position is measured in seconds from 0:00 it is also
     // the track duration.
@@ -1860,11 +2149,22 @@ void AutoDJProcessor::setTransitionTime(int time) {
 void AutoDJProcessor::setTransitionMode(TransitionMode newMode) {
     m_pConfig->set(ConfigKey(kPreferenceGroup, kTransitionModePreferenceName),
             ConfigValue(static_cast<int>(newMode)));
+    const bool djMixChanged = (m_transitionMode == TransitionMode::DjMix) !=
+            (newMode == TransitionMode::DjMix);
     m_transitionMode = newMode;
 
     if (m_eState != ADJ_IDLE) {
         // We don't want to recalculate a running transition
         return;
+    }
+
+    if (djMixChanged) {
+        for (const auto& pDeck : m_decks) {
+            if (pDeck->isPlaying()) {
+                setCrossfaderToDeck(*pDeck);
+                break;
+            }
+        }
     }
 
     // Then re-calculate fade thresholds for the decks.

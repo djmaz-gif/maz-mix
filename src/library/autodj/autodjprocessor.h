@@ -10,6 +10,7 @@
 #include "control/controlpushbutton.h"
 #include "control/pollingcontrolproxy.h"
 #include "engine/channels/enginechannel.h"
+#include "library/autodj/djmix.h"
 #include "library/playlisttablemodel.h"
 #include "preferences/usersettings.h"
 #include "track/track_decl.h"
@@ -128,6 +129,9 @@ class DeckAttributes : public QObject {
     double fadeEndPos;   // set in fromDeck nature
     bool isFromDeck;
     bool loading; // The data is inconsistent during loading a deck
+    /// Only set while the deck is used by a DJ mix transition, or while it is
+    /// returning to its original tempo afterwards.
+    std::unique_ptr<djmix::DeckControls> pMixControls;
 
   private:
     ControlProxy m_orientation;
@@ -170,7 +174,8 @@ class AutoDJProcessor : public QObject {
         FadeAtOutroStart,
         FixedFullTrack,
         FixedSkipSilence,
-        FixedStartCenterSkipSilence
+        FixedStartCenterSkipSilence,
+        DjMix
     };
 
     AutoDJProcessor(QObject* pParent,
@@ -280,6 +285,25 @@ class AutoDJProcessor : public QObject {
     void calculateTransition(DeckAttributes* pFromDeck,
             DeckAttributes* pToDeck,
             bool seekToStartPoint);
+    djmix::TrackInfo djMixTrackInfo(DeckAttributes* pDeck) const;
+    /// Applies a djmix::Plan to the decks.
+    void calculateDjMix(DeckAttributes* pFromDeck,
+            DeckAttributes* pToDeck,
+            bool now,
+            bool seekToStartPoint);
+    void startDjMix(DeckAttributes* pFromDeck, DeckAttributes* pToDeck);
+    void updateDjMix(DeckAttributes* pFromDeck,
+            DeckAttributes* pToDeck,
+            double fromPlayPosition);
+    void finishDjMix(DeckAttributes* pFromDeck, DeckAttributes* pToDeck);
+    /// Slowly returns to the original tempo after a DJ mix
+    void updateTempoReturn(DeckAttributes* pDeck, double playPosition);
+    /// Puts back all controls that a DJ mix has moved
+    void releaseDjMix();
+    /// Moves the crossfader to the side of the playing deck. The DJ mix uses the
+    /// channel faders instead, and keeps the crossfader centered. This way both
+    /// decks remain audible on an external mixer when Auto DJ is disabled.
+    void setCrossfaderToDeck(const DeckAttributes& deck);
     void useFixedFadeTime(
             DeckAttributes* pFromDeck,
             DeckAttributes* pToDeck,
@@ -307,6 +331,17 @@ class AutoDJProcessor : public QObject {
     double m_transitionTime; // the desired value set by the user
     TransitionMode m_transitionMode;
     bool m_crossfaderStartCenter;
+
+    djmix::Plan m_djMixPlan;
+    /// True while a DJ mix transition is running
+    bool m_djMixActive;
+    /// The user has already started the incoming track, leave its levels alone
+    bool m_djMixToDeckWasPlaying;
+    /// Deck that is returning to its original tempo
+    DeckAttributes* m_pTempoReturnDeck;
+    double m_tempoReturnBegin;
+    double m_tempoReturnEnd;
+    double m_tempoReturnFromRate;
 
     PlayerManagerInterface* m_pPlayerManager;
     std::vector<std::unique_ptr<DeckAttributes>> m_decks;
