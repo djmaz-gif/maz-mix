@@ -76,6 +76,12 @@ class AnalyzerBeatsPlugin : public AnalyzerPlugin {
     virtual QVector<mixxx::audio::FramePos> getBeats() const {
         return {};
     }
+    /// Analyzers which know more than the positions of the beats return the
+    /// final result here.
+    virtual mixxx::BeatsPointer makeBeats(const QString& subVersion) const {
+        Q_UNUSED(subVersion);
+        return nullptr;
+    }
 };
 
 class AnalyzerKeyPlugin : public AnalyzerPlugin {

@@ -106,6 +106,8 @@ class DeckAttributes : public QObject {
     void loadingTrack(DeckAttributes* pDeck, TrackPointer pNewTrack, TrackPointer pOldTrack);
     void playerEmpty(DeckAttributes* pDeck);
     void rateChanged(DeckAttributes* pDeck);
+    /// New beats or a new waveform for the loaded track
+    void trackAnalyzed(DeckAttributes* pDeck);
     void orientationChanged(DeckAttributes* pDeck);
 
   private slots:
@@ -119,6 +121,7 @@ class DeckAttributes : public QObject {
     void slotLoadingTrack(TrackPointer pNewTrack, TrackPointer pOldTrack);
     void slotPlayerEmpty();
     void slotRateChanged(double v);
+    void slotTrackAnalyzed();
     void slotOrientationChanged(double v);
 
   public:
@@ -146,6 +149,8 @@ class DeckAttributes : public QObject {
     ControlProxy m_sampleRate;
     ControlProxy m_rateRatio;
     BaseTrackPlayer* m_pPlayer;
+    QMetaObject::Connection m_beatsConnection;
+    QMetaObject::Connection m_waveformConnection;
 };
 
 class AutoDJProcessor : public QObject {
@@ -179,10 +184,10 @@ class AutoDJProcessor : public QObject {
     };
 
     AutoDJProcessor(QObject* pParent,
-                    UserSettingsPointer pConfig,
-                    PlayerManagerInterface* pPlayerManager,
-                    TrackCollectionManager* pTrackCollectionManager,
-                    int iAutoDJPlaylistId);
+            UserSettingsPointer pConfig,
+            PlayerManagerInterface* pPlayerManager,
+            TrackCollectionManager* pTrackCollectionManager,
+            int iAutoDJPlaylistId);
     virtual ~AutoDJProcessor() = default;
 
     AutoDJState getState() const {
@@ -238,6 +243,7 @@ class AutoDJProcessor : public QObject {
     void playerLoadingTrack(DeckAttributes* pDeck, TrackPointer pNewTrack, TrackPointer pOldTrack);
     void playerEmpty(DeckAttributes* pDeck);
     void playerRateChanged(DeckAttributes* pDeck);
+    void playerTrackAnalyzed(DeckAttributes* pDeck);
     void playerOrientationChanged(DeckAttributes* pDeck);
     void playlistFirstTrackChanged();
 
@@ -291,6 +297,10 @@ class AutoDJProcessor : public QObject {
             DeckAttributes* pToDeck,
             bool now,
             bool seekToStartPoint);
+    /// Sets the tempo of the waiting deck, so that it is right from the start
+    void prepareDjMixTempo(DeckAttributes* pToDeck);
+    /// Brings the outgoing track slowly to the tempo of the upcoming mix
+    void updateTempoApproach(DeckAttributes* pDeck, double playPosition);
     void startDjMix(DeckAttributes* pFromDeck, DeckAttributes* pToDeck);
     void updateDjMix(DeckAttributes* pFromDeck,
             DeckAttributes* pToDeck,
@@ -337,6 +347,11 @@ class AutoDJProcessor : public QObject {
     bool m_djMixActive;
     /// The user has already started the incoming track, leave its levels alone
     bool m_djMixToDeckWasPlaying;
+    /// The stopped deck that already has the tempo of the next DJ mix
+    DeckAttributes* m_pPreparedDeck;
+    /// The deck that is changing its tempo ahead of the next DJ mix
+    DeckAttributes* m_pTempoApproachDeck;
+    double m_tempoApproachFromRate;
     /// Deck that is returning to its original tempo
     DeckAttributes* m_pTempoReturnDeck;
     double m_tempoReturnBegin;

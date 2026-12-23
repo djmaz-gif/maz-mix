@@ -323,6 +323,36 @@ BeatsPointer Beats::fromBeatMapByteArray(
         return nullptr;
     }
 
+    if (map.beat_size() >= 2 && map.beat(0).marker()) {
+        std::vector<BeatMarker> markers;
+        int markerBeat = 0;
+        for (int i = 1; i < map.beat_size(); ++i) {
+            if (map.beat(i).frame_position() <= map.beat(i - 1).frame_position()) {
+                qWarning() << "Failed to deserialize Beats: positions are not in order";
+                return nullptr;
+            }
+            if (map.beat(i).marker()) {
+                markers.push_back(BeatMarker(
+                        audio::FramePos(map.beat(markerBeat).frame_position()),
+                        i - markerBeat));
+                markerBeat = i;
+            }
+        }
+        const int lastBeat = map.beat_size() - 1;
+        if (markerBeat < lastBeat) {
+            const audio::FramePos lastMarkerPosition(map.beat(markerBeat).frame_position());
+            const double beatLengthFrames =
+                    (audio::FramePos(map.beat(lastBeat).frame_position()) -
+                            lastMarkerPosition) /
+                    (lastBeat - markerBeat);
+            return fromBeatMarkers(sampleRate,
+                    markers,
+                    lastMarkerPosition,
+                    Bpm(60.0 * sampleRate / beatLengthFrames),
+                    subVersion);
+        }
+    }
+
     QVector<audio::FramePos> beatPositions;
     beatPositions.reserve(map.beat_size());
     for (int i = 0; i < map.beat_size(); i++) {
@@ -362,11 +392,30 @@ QByteArray Beats::toBeatGridByteArray() const {
 
 QByteArray Beats::toBeatMapByteArray() const {
     mixxx::track::io::BeatMap map;
-    for (auto it = cfirstmarker(); it != clastmarker() + 1; it++) {
-        const auto position = (*it).toLowerFrameBoundary();
-        track::io::Beat beat;
-        beat.set_frame_position(static_cast<google::protobuf::int32>(position.value()));
-        map.add_beat()->CopyFrom(beat);
+    const auto addBeat = [&map](audio::FramePos position, bool isMarker) {
+        track::io::Beat* pBeat = map.add_beat();
+        pBeat->set_frame_position(static_cast<google::protobuf::int32>(
+                position.toLowerFrameBoundary().value()));
+        if (isMarker) {
+            pBeat->set_marker(true);
+        }
+    };
+    if (hasBars()) {
+        auto it = cfirstmarker();
+        for (const BeatMarker& marker : m_markers) {
+            for (int i = 0; i < marker.beatsTillNextMarker(); ++i, ++it) {
+                addBeat(*it, i == 0);
+            }
+        }
+        // Some more beats after the last marker preserve the exact tempo there
+        constexpr int kLastBeats = 16;
+        for (int i = 0; i <= kLastBeats; ++i, ++it) {
+            addBeat(*it, i == 0);
+        }
+    } else {
+        for (auto it = cfirstmarker(); it != clastmarker() + 1; ++it) {
+            addBeat(*it, false);
+        }
     }
 
     std::string output;

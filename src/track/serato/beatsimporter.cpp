@@ -73,7 +73,9 @@ BeatsPointer SeratoBeatsImporter::importBeatsAndApplyTimingOffset(
             signalInfo.getSampleRate(),
             std::move(markers),
             lastMarkerPosition.toLowerFrameBoundary(),
-            lastMarkerBpm);
+            lastMarkerBpm,
+            // Serato expects its users to put the markers on first beats of bars
+            QStringLiteral("bars=1|source=serato"));
 }
 
 } // namespace mixxx

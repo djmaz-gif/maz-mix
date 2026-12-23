@@ -115,18 +115,37 @@ pochette.
 Glisse tes morceaux dans **Auto DJ**, choisis le mode **Mix DJ** (choisi par
 défaut) et active l'Auto DJ. Pour chaque enchaînement, MaZ Mix :
 
-- cale le tempo du morceau entrant (jusqu'à 8 %, tonalité conservée), puis
-  revient doucement à son tempo d'origine après le mix ;
-- démarre sur un temps, au début d'une phrase de 16 temps ;
-- échange les basses au milieu du mix, à l'EQ ou avec les stems ;
-- avec un fichier stems, fait sortir la voix avant que l'autre n'entre ;
-- si les tempos sont trop éloignés, lance le morceau suivant d'un coup et coupe
-  le précédent en 4 temps ;
+- règle le tempo du morceau suivant dès qu'il est chargé, avant qu'il démarre
+  (tonalité conservée). Jusqu'à 6 % d'écart, il s'adapte seul. Jusqu'à 17 %, les
+  deux morceaux font chacun la moitié du chemin : celui qui joue change
+  doucement pendant les 32 temps d'avant. Après le mix, retour doucement au
+  tempo d'origine ;
+- compte les mesures et les phrases des deux morceaux et fait tomber le
+  changement de basse sur le « 1 » d'une phrase ;
+- si le morceau suivant commence par un break (sans basse, batterie seule, voix
+  seule...), le lance à l'avance, pour que le break passe sur la fin du morceau
+  en cours et que la basse arrive pile au changement ;
+- termine le mix avant que le morceau en cours ne baisse de lui-même ;
+- échange les basses à l'EQ ou avec les stems. Avec un fichier stems, fait
+  sortir la voix avant que l'autre n'entre ;
+- si les tempos sont trop éloignés, lance le morceau suivant d'un coup, là où
+  tous les instruments sont là, et coupe le précédent en 4 temps ;
 - sans grille de temps, fait un fondu simple.
 
-La durée est arrondie à 8, 16, 32 ou 64 temps. Le bouton **Atténue** lance le mix
-à la prochaine mesure. Pour un départ bien calé, pose ton premier hot cue sur un
-premier temps : les phrases sont comptées à partir de lui.
+La durée est arrondie à 8, 16, 32 ou 64 temps, sauf si un break demande plus. Le
+bouton **Atténue** lance le mix à la prochaine mesure.
+
+### L'IA qui compte les temps
+
+MaZ Mix analyse chaque morceau avec **Beat This!**, une IA libre de l'université
+de Linz (licence MIT). Elle suit un batteur dont le tempo bouge et trouve le
+premier temps de chaque mesure. Tout se passe sur ton ordinateur. L'analyse prend
+de 10 à 30 secondes par morceau, au chargement : pour tout préparer d'avance,
+sélectionne tes morceaux dans **Analyser** et lance l'analyse.
+
+Les morceaux déjà analysés par une ancienne version sont analysés à nouveau, sauf
+ceux dont le BPM est verrouillé (cadenas). Une grille écrite par MaZ Tri est
+gardée. Le choix se fait dans **Préférences > Détection de battement**.
 
 Avec la DJM-S11, laisse les faders des voies ouverts et le crossfader au centre :
 MaZ Mix règle le niveau de chaque platine avant la table. Le contrôle vinyle est

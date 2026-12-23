@@ -281,6 +281,16 @@ class Beats : private std::enable_shared_from_this<Beats> {
         return m_markers.empty();
     }
 
+    /// Key in the sub-version of beats whose markers are the first beats of bars
+    static constexpr const char* kBarsKey = "bars";
+
+    /// Whether all markers, including the last one, are first beats of a bar.
+    /// From one marker to the next there are bars of 4 beats, the last bar may
+    /// be shorter or longer.
+    bool hasBars() const {
+        return m_subVersion.contains(QLatin1String("bars=1"));
+    }
+
     /// Serialize beats to QByteArray.
     QByteArray toByteArray() const;
 

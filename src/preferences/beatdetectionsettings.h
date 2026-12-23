@@ -7,7 +7,9 @@
 // VAMP_CONFIG_KEY Preferences. WARNING: Do not fix the "analyser" spelling here
 // since user config files contain these.
 #define VAMP_ANALYZER_BEAT_LIBRARY "AnalyserBeatLibrary"
-#define VAMP_ANALYZER_BEAT_PLUGIN_ID "AnalyserBeatPluginID"
+// MaZ Mix has a better default than Mixxx. A new key makes it effective for
+// existing settings, where the old default has been saved.
+#define VAMP_ANALYZER_BEAT_PLUGIN_ID "MazBeatPluginID"
 
 #define BPM_CONFIG_KEY "[BPM]"
 

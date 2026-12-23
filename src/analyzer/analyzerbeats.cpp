@@ -7,6 +7,7 @@
 
 #include "analyzer/analyzertrack.h"
 #include "analyzer/constants.h"
+#include "analyzer/plugins/analyzermazbeats.h"
 #include "analyzer/plugins/analyzerqueenmarybeats.h"
 #include "analyzer/plugins/analyzersoundtouchbeats.h"
 #include "library/rekordbox/rekordboxconstants.h"
@@ -17,6 +18,7 @@
 QList<mixxx::AnalyzerPluginInfo> AnalyzerBeats::availablePlugins() {
     QList<mixxx::AnalyzerPluginInfo> plugins;
     // First one below is the default
+    plugins.append(mixxx::AnalyzerMazBeats::pluginInfo());
     plugins.append(mixxx::AnalyzerQueenMaryBeats::pluginInfo());
     plugins.append(mixxx::AnalyzerSoundTouchBeats::pluginInfo());
     return plugins;
@@ -103,7 +105,9 @@ bool AnalyzerBeats::initialize(const AnalyzerTrack& track,
 
     DEBUG_ASSERT(!m_pPlugin);
     if (bShouldAnalyze) {
-        if (m_pluginId == mixxx::AnalyzerQueenMaryBeats::pluginInfo().id()) {
+        if (m_pluginId == mixxx::AnalyzerMazBeats::pluginInfo().id()) {
+            m_pPlugin = std::make_unique<mixxx::AnalyzerMazBeats>();
+        } else if (m_pluginId == mixxx::AnalyzerQueenMaryBeats::pluginInfo().id()) {
             m_pPlugin = std::make_unique<mixxx::AnalyzerQueenMaryBeats>();
         } else if (m_pluginId == mixxx::AnalyzerSoundTouchBeats::pluginInfo().id()) {
             m_pPlugin = std::make_unique<mixxx::AnalyzerSoundTouchBeats>();
@@ -162,6 +166,19 @@ bool AnalyzerBeats::shouldAnalyze(TrackPointer pTrack) const {
     QString subVersion = pBeats->getSubVersion();
     if (subVersion == mixxx::rekordboxconstants::beatsSubversion) {
         return m_bPreferencesReanalyzeImported;
+    }
+
+    if (m_pluginId == mixxx::AnalyzerMazBeats::pluginInfo().id()) {
+        if (!pBeats->hasBars()) {
+            qDebug() << "Re-analyzing track to find its bars.";
+            return true;
+        }
+        if (!subVersion.contains(m_pluginId)) {
+            // Beatgrid from the file tags
+            return m_bPreferencesReanalyzeImported;
+        }
+        // This analyzer has no settings that would change the result
+        return false;
     }
 
     if (subVersion.isEmpty() && pBeats->firstBeat() <= mixxx::audio::kStartFramePos &&
@@ -262,11 +279,15 @@ void AnalyzerBeats::storeResults(TrackPointer pTrack) {
         QVector<mixxx::audio::FramePos> beats = m_pPlugin->getBeats();
         QHash<QString, QString> extraVersionInfo = getExtraVersionInfo(
                 m_pluginId, m_bPreferencesFastAnalysis);
-        pBeats = BeatFactory::makePreferredBeats(
-                beats,
-                extraVersionInfo,
-                m_bPreferencesFixedTempo,
-                m_sampleRate);
+        pBeats = m_pPlugin->makeBeats(
+                BeatFactory::getPreferredSubVersion(extraVersionInfo));
+        if (!pBeats) {
+            pBeats = BeatFactory::makePreferredBeats(
+                    beats,
+                    extraVersionInfo,
+                    m_bPreferencesFixedTempo,
+                    m_sampleRate);
+        }
         qDebug() << "AnalyzerBeats plugin detected" << beats.size()
                  << "beats. Predominant BPM:"
                  << (pBeats ? pBeats->getBpmInRange(
@@ -289,6 +310,9 @@ QHash<QString, QString> AnalyzerBeats::getExtraVersionInfo(
         const QString& pluginId, bool bPreferencesFastAnalysis) {
     QHash<QString, QString> extraVersionInfo;
     extraVersionInfo["vamp_plugin_id"] = pluginId;
+    if (pluginId == mixxx::AnalyzerMazBeats::pluginInfo().id()) {
+        extraVersionInfo[mixxx::Beats::kBarsKey] = "1";
+    }
     if (bPreferencesFastAnalysis) {
         extraVersionInfo["fast_analysis"] = "1";
     }

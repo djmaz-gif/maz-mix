@@ -16,11 +16,18 @@
 /// tracks, and how to move the faders, equalizers and stems while doing so.
 namespace djmix {
 
-/// Highest tempo change that is applied to the incoming track.
-constexpr double kMaxTempoChange = 0.08;
+/// Highest tempo change that is applied to the incoming track alone. If this
+/// is not enough both tracks meet halfway, up to kMaxSharedTempoChange.
+constexpr double kMaxTempoChange = 0.06;
+constexpr double kMaxSharedTempoChange = 0.17;
+/// Used if there is no time left to change the tempo of the outgoing track.
+constexpr double kMaxHurriedTempoChange = 0.10;
+/// Length of the tempo change of the outgoing track ahead of the transition
+constexpr int kTempoApproachBeats = 32;
 
 enum class Style {
-    /// Tempo and beats are matched, the basses are swapped halfway.
+    /// Tempo and beats are matched, the basses are swapped on the first beat of
+    /// a phrase.
     Beatmatched,
     /// The tempos are too far apart: the new track starts on a phrase while
     /// the old one leaves within a few beats.
@@ -29,10 +36,21 @@ enum class Style {
     Fade,
 };
 
+/// Loudness of a bar in dB, compared to the typical bar of the track
+struct Bar {
+    mixxx::audio::FramePos position;
+    double low = 0;
+    double mid = 0;
+    double high = 0;
+};
+
 struct TrackInfo {
     mixxx::BeatsPointer pBeats;
     mixxx::audio::SampleRate sampleRate;
     double rateRatio = 1.0;
+    /// The tempo has already been changed for the upcoming transition.
+    /// This is not included in rateRatio.
+    bool tempoAdjusted = false;
     mixxx::audio::FramePos position;
     mixxx::audio::FramePos trackEnd;
     /// A position known to be on the first beat of a bar, e.g. a hot cue.
@@ -45,15 +63,32 @@ struct TrackInfo {
     mixxx::audio::FramePos outroStart;
     /// Last position with a significant level, always valid.
     mixxx::audio::FramePos end;
+    /// All bars of the track. Empty if there are no beats.
+    std::vector<Bar> bars;
 };
 
 struct Plan {
     Style style = Style::Fade;
     /// Number of beats of the outgoing track, 0 for Style::Fade
     int beats = 0;
+    /// Number of beats before the swap, when the incoming track takes over
+    int leadBeats = 0;
+    /// The incoming track starts with a break (or only drums, or vocals), all
+    /// instruments come in at the swap.
+    bool isBreak = false;
     mixxx::audio::FramePos fromBegin;
+    mixxx::audio::FramePos fromSwap;
     mixxx::audio::FramePos fromEnd;
     mixxx::audio::FramePos toStart;
+    /// The tempo of the outgoing track is multiplied with this before the mix
+    double fromTempoFactor = 1.0;
+    /// Where to start with it
+    mixxx::audio::FramePos fromTempoBegin;
+    /// Rate ratio of the incoming track, only valid for Style::Beatmatched
+    double toRateRatio = 1.0;
+
+    /// 0 at fromBegin, 1 at fromEnd
+    double progressAt(mixxx::audio::FramePos position) const;
 };
 
 /// Positions of all levels relative to the values the user has set, 0..1
@@ -66,10 +101,36 @@ struct Levels {
     std::array<double, 4> stems = {1.0, 1.0, 1.0, 1.0};
 };
 
-/// The rate ratio at which the incoming track runs at the tempo of the
-/// outgoing one, also accepting half and double tempo. Returns nullopt if
-/// this requires changing the tempo by more than kMaxTempoChange.
-std::optional<double> matchingRateRatio(mixxx::Bpm fromBpm, mixxx::Bpm toBpm, double toRateRatio);
+struct TempoMatch {
+    /// Change of the outgoing track, 1.0 if the incoming one does it alone
+    double fromFactor = 1.0;
+    double toRateRatio = 1.0;
+};
+
+/// How to bring both tracks to the same tempo, also accepting half and double
+/// tempo. Returns nullopt if this requires a too big change.
+std::optional<TempoMatch> matchTempo(mixxx::Bpm fromBpm,
+        mixxx::Bpm toBpm,
+        double toRateRatio,
+        bool canChangeOutgoing);
+
+/// Finds all bars of a track.
+/// @param downbeat used if the beats don't know about bars
+std::vector<Bar> findBars(const mixxx::Beats& beats,
+        mixxx::audio::FramePos downbeat,
+        mixxx::audio::FramePos trackEnd);
+
+/// Fills in the loudness of all bars. Does nothing if there is no complete
+/// waveform yet.
+void measureBars(const Track& track, std::vector<Bar>* pBars);
+
+/// The bar where all instruments come in after a break at the beginning.
+/// Returns nullopt if the track starts without a break.
+std::optional<int> findDrop(const std::vector<Bar>& bars, int firstBar);
+
+/// For each bar whether a new phrase of 4 bars starts there, judged by the
+/// changes of the arrangement in the bars up to endBar.
+std::vector<bool> findPhrases(const std::vector<Bar>& bars, int endBar);
 
 /// @param transitionSeconds desired length, rounded up to 8, 16, 32 or 64 beats
 /// @param now start with the next bar instead of near the end of the track
@@ -111,6 +172,8 @@ class DeckControls {
     void restoreLevels();
 
     void setRateRatio(double rateRatio);
+    /// Without key lock another tempo would detune the track
+    void enableKeylock();
     void restoreRateRatio();
 
     /// Take over the tempo to return to, in case the deck is still playing with

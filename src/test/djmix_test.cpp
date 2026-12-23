@@ -48,7 +48,16 @@ djmix::TrackInfo trackInfo(double bpm, double durationSeconds) {
     info.start = mixxx::audio::kStartFramePos;
     info.trackEnd = atSecond(durationSeconds);
     info.end = info.trackEnd;
+    info.bars = djmix::findBars(*info.pBeats, info.start, info.trackEnd);
     return info;
+}
+
+/// Quiet bars at the beginning of a track
+void addBreak(djmix::TrackInfo* pInfo, int bars) {
+    for (int i = 0; i < bars; ++i) {
+        pInfo->bars[i].low = -20;
+        pInfo->bars[i].mid = -5;
+    }
 }
 
 double beatOf(FramePos position, double bpm) {
@@ -59,12 +68,100 @@ double beatOf(FramePos position, double bpm) {
 
 TEST(DjMixPlanTest, MatchesTempoUpToLimit) {
     using mixxx::Bpm;
-    EXPECT_NEAR(1.05, djmix::matchingRateRatio(Bpm(126), Bpm(120), 1.0).value_or(0), 1e-9);
+    const auto match = [](double from, double to, bool canChangeOutgoing = true) {
+        return djmix::matchTempo(Bpm(from), Bpm(to), 1.0, canChangeOutgoing);
+    };
+    ASSERT_TRUE(match(126, 120));
+    EXPECT_NEAR(1.05, match(126, 120)->toRateRatio, 1e-9);
+    EXPECT_DOUBLE_EQ(1.0, match(126, 120)->fromFactor);
     // Half and double tempo
-    EXPECT_NEAR(1.0, djmix::matchingRateRatio(Bpm(140), Bpm(70), 1.0).value_or(0), 1e-9);
-    EXPECT_NEAR(1.0, djmix::matchingRateRatio(Bpm(70), Bpm(140), 1.0).value_or(0), 1e-9);
-    EXPECT_FALSE(djmix::matchingRateRatio(Bpm(128), Bpm(95), 1.0));
-    EXPECT_FALSE(djmix::matchingRateRatio(Bpm(), Bpm(95), 1.0));
+    EXPECT_NEAR(1.0, match(140, 70)->toRateRatio, 1e-9);
+    EXPECT_NEAR(1.0, match(70, 140)->toRateRatio, 1e-9);
+    // Both tracks meet halfway
+    for (const auto& [from, to] : {std::pair(114.0, 131.0), std::pair(110.0, 100.0)}) {
+        const auto shared = match(from, to);
+        ASSERT_TRUE(shared);
+        EXPECT_NEAR(from * shared->fromFactor, to * shared->toRateRatio, 1e-6);
+        EXPECT_NEAR(1.0, shared->fromFactor * shared->toRateRatio, 1e-6);
+        EXPECT_LT(std::abs(shared->toRateRatio - 1), 0.085);
+    }
+    EXPECT_FALSE(match(114, 131, false));
+    EXPECT_FALSE(match(128, 95));
+    EXPECT_FALSE(djmix::matchTempo(Bpm(), Bpm(95), 1.0, true));
+}
+
+TEST(DjMixPlanTest, SwapsWhenTheBreakIsOver) {
+    const auto from = trackInfo(120, 200);
+    auto to = trackInfo(124, 200);
+    addBreak(&to, 12);
+    const auto plan = djmix::makePlan(from, to, 10, false, false);
+    EXPECT_EQ(djmix::Style::Beatmatched, plan.style);
+    EXPECT_TRUE(plan.isBreak);
+    EXPECT_EQ(48, plan.leadBeats);
+    EXPECT_NEAR(0, plan.toStart.value(), 1);
+    EXPECT_NEAR(48, beatOf(plan.fromSwap, 120) - beatOf(plan.fromBegin, 120), 0.01);
+    EXPECT_NEAR(1.0 * plan.leadBeats / plan.beats, plan.progressAt(plan.fromSwap), 1e-6);
+
+    // The plan stays the same after the track has been moved to its start
+    to.position = plan.toStart;
+    const auto again = djmix::makePlan(from, to, 10, false, true);
+    EXPECT_EQ(plan.fromSwap, again.fromSwap);
+    EXPECT_EQ(plan.toStart, again.toStart);
+
+    // No time left for all of it
+    auto late = from;
+    late.position = atSecond(180);
+    const auto shorter = djmix::makePlan(late, to, 10, false, false);
+    EXPECT_LT(shorter.leadBeats, 48);
+    EXPECT_NEAR(48 - shorter.leadBeats, beatOf(shorter.toStart, 124), 0.01);
+}
+
+TEST(DjMixPlanTest, CutsToTheEndOfTheBreak) {
+    auto to = trackInfo(92, 200);
+    addBreak(&to, 8);
+    const auto plan = djmix::makePlan(trackInfo(128, 200), to, 10, false, false);
+    EXPECT_EQ(djmix::Style::Cut, plan.style);
+    EXPECT_NEAR(32, beatOf(plan.toStart, 92), 0.01);
+}
+
+TEST(DjMixPlanTest, SwapsWithPhraseBeforeFadeOut) {
+    auto from = trackInfo(120, 200); // 100 bars
+    for (int bar = 0; bar < 100; ++bar) {
+        // The arrangement changes in bars 2, 6, 10...
+        from.bars[bar].mid = (bar + 2) / 4 % 2 ? 2 : -2;
+        if (bar >= 90) {
+            from.bars[bar].low = from.bars[bar].mid = from.bars[bar].high = -2.0 * (bar - 87);
+        }
+    }
+    const auto plan = djmix::makePlan(from, trackInfo(120, 200), 10, false, false);
+    EXPECT_NEAR(2, std::fmod(beatOf(plan.fromSwap, 120) / 4, 4), 0.01);
+    EXPECT_LE(beatOf(plan.fromEnd, 120), 90 * 4 + 0.01);
+    EXPECT_GE(beatOf(plan.fromEnd, 120), 85 * 4);
+}
+
+TEST(DjMixPlanTest, KnowsIrregularBars) {
+    // 8 beats, a short bar with 2 beats, then 4 beats each
+    const auto pBeats = mixxx::Beats::fromBeatMarkers(kSampleRate,
+            {mixxx::BeatMarker(FramePos(1000), 8), mixxx::BeatMarker(FramePos(161000), 2)},
+            FramePos(201000),
+            mixxx::Bpm(60.0 * kSampleRate / 20000),
+            QStringLiteral("bars=1"));
+    const auto bars = djmix::findBars(*pBeats, FramePos(77777), FramePos(300000));
+    const std::vector<double> expected = {1000, 81000, 161000, 201000, 281000};
+    ASSERT_EQ(expected.size(), bars.size());
+    for (size_t i = 0; i < expected.size(); ++i) {
+        EXPECT_NEAR(expected[i], bars[i].position.value(), 1);
+    }
+
+    // Still there after saving
+    const auto pLoaded = mixxx::Beats::fromByteArray(kSampleRate,
+            pBeats->getVersion(),
+            pBeats->getSubVersion(),
+            pBeats->toByteArray());
+    ASSERT_TRUE(pLoaded);
+    EXPECT_EQ(pBeats->getMarkers(), pLoaded->getMarkers());
+    EXPECT_EQ(pBeats->getLastMarkerPosition(), pLoaded->getLastMarkerPosition());
+    EXPECT_NEAR(pBeats->getLastMarkerBpm().value(), pLoaded->getLastMarkerBpm().value(), 1e-3);
 }
 
 TEST(DjMixPlanTest, StartsWithPhraseNearTheEnd) {
@@ -81,11 +178,11 @@ TEST(DjMixPlanTest, StartsWithPhraseNearTheEnd) {
 
 TEST(DjMixPlanTest, CountsPhrasesFromHotCue) {
     auto from = trackInfo(120, 200);
-    from.downbeat = atSecond(1.5); // beat 3
+    from.bars = djmix::findBars(*from.pBeats, atSecond(1.5), from.trackEnd); // beat 3
     auto to = trackInfo(120, 200);
-    to.downbeat = atSecond(8.5); // beat 17
+    to.bars = djmix::findBars(*to.pBeats, atSecond(8.5), to.trackEnd); // beat 17
     const auto plan = djmix::makePlan(from, to, 10, false, false);
-    EXPECT_NEAR(0, std::fmod(beatOf(plan.fromBegin, 120) - 3, 16), 0.01);
+    EXPECT_NEAR(0, std::fmod(beatOf(plan.fromBegin, 120) - 3, 4), 0.01);
     EXPECT_LE(plan.fromEnd, from.end);
     // First bar of the track, not the hot cue itself
     EXPECT_NEAR(1, beatOf(plan.toStart, 120), 0.01);
@@ -164,8 +261,10 @@ TEST(DjMixLevelsTest, NeverTwoBassesOrVocals) {
     djmix::Plan plan;
     plan.style = djmix::Style::Beatmatched;
     plan.beats = 32;
-    for (int i = 0; i <= 1000; ++i) {
-        const double progress = i / 1000.0;
+    plan.leadBeats = 16;
+    for (int i = 0; i <= 2000; ++i) {
+        plan.isBreak = i > 1000;
+        const double progress = i % 1001 / 1000.0;
         for (const bool hasStems : {false, true}) {
             const auto in = djmix::incomingLevels(plan, progress, hasStems);
             const auto out = djmix::outgoingLevels(plan, progress, hasStems);
@@ -438,6 +537,12 @@ TEST_F(DjMixEngineTest, MixesOnTheBeatAndReturnsToOriginalTempo) {
     queueTrack("c", steadyBeats(122, 80));
     ASSERT_EQ(AutoDJProcessor::ADJ_OK, m_pProcessor->toggleAutoDJ(true));
 
+    // The next track is waiting with the right tempo
+    ASSERT_TRUE(runUntil(
+            [] { return control(m_sGroup2, "rate_ratio") != 1.0; }, 10));
+    EXPECT_NEAR(124.0 / 120, control(m_sGroup2, "rate_ratio"), 0.001);
+    EXPECT_EQ(0.0, control(m_sGroup2, "play"));
+
     ASSERT_TRUE(runUntil([this] { return isFading(); }, 60));
     // The incoming track must not be audible with full bass and volume
     EXPECT_LT(control(m_sGroup2, "volume"), 0.2);
@@ -458,9 +563,9 @@ TEST_F(DjMixEngineTest, MixesOnTheBeatAndReturnsToOriginalTempo) {
     EXPECT_FALSE(isFading());
     for (const QString& group : {m_sGroup1, m_sGroup2}) {
         EXPECT_DOUBLE_EQ(1.0, control(group, "volume"));
-        EXPECT_DOUBLE_EQ(0.0, control(group, "keylock"));
         EXPECT_DOUBLE_EQ(0.0, control(group, "sync_enabled"));
     }
+    EXPECT_DOUBLE_EQ(0.0, control(m_sGroup2, "keylock"));
     EXPECT_DOUBLE_EQ(0.0, control(m_sMainGroup, "crossfader"));
 
     // And back to the first deck
@@ -523,4 +628,42 @@ TEST_F(DjMixEngineTest, CutsBetweenDistantTempos) {
     ASSERT_TRUE(runUntil([this] { return !isFading(); }, 5));
     EXPECT_DOUBLE_EQ(1.0, control(m_sGroup2, "rate_ratio"));
     EXPECT_EQ(1.0, control(m_sGroup2, "play"));
+}
+
+TEST_F(DjMixEngineTest, DistantTemposMeetHalfway) {
+    queueTrack("a", steadyBeats(114, 120));
+    queueTrack("b", steadyBeats(131, 160));
+    queueTrack("c", steadyBeats(131, 80));
+    ASSERT_EQ(AutoDJProcessor::ADJ_OK, m_pProcessor->toggleAutoDJ(true));
+    ASSERT_TRUE(runUntil([this] { return isFading(); }, 60));
+    const double tempo = std::sqrt(114.0 * 131.0);
+    EXPECT_NEAR(tempo / 114, control(m_sGroup1, "rate_ratio"), 0.002);
+    EXPECT_NEAR(tempo / 131, control(m_sGroup2, "rate_ratio"), 0.002);
+    ASSERT_TRUE(runUntil([this] { return !isFading(); }, 60));
+    const auto offsets = beatOffsets();
+    EXPECT_GE(offsets.size(), 16u);
+    for (const double offset : offsets) {
+        EXPECT_NEAR(0, offset, 0.010);
+    }
+    ASSERT_TRUE(runUntil(
+            [] { return control(m_sGroup2, "rate_ratio") == 1.0; }, 30));
+    EXPECT_DOUBLE_EQ(1.0, control(m_sGroup1, "rate_ratio"));
+}
+
+TEST_F(DjMixEngineTest, UsesBeatsFoundAfterLoading) {
+    queueTrack("a", steadyBeats(120, 120));
+    queueTrack("b", steadyBeats(110, 160));
+    const auto pBeats = m_tracks[1]->getBeats();
+    m_tracks[1]->trySetBeats(nullptr);
+    ASSERT_EQ(AutoDJProcessor::ADJ_OK, m_pProcessor->toggleAutoDJ(true));
+    runUntil([] { return false; }, 5);
+    EXPECT_DOUBLE_EQ(1.0, control(m_sGroup2, "rate_ratio"));
+    // Bars start with the third beat
+    m_tracks[1]->trySetBeats(mixxx::Beats::fromConstTempo(kSampleRate,
+            FramePos(std::round(2 * 60.0 / 110 * kSampleRate)),
+            mixxx::Bpm(110),
+            QStringLiteral("bars=1")));
+    runUntil([] { return false; }, 1);
+    EXPECT_GT(control(m_sGroup2, "rate_ratio"), 1.03);
+    EXPECT_NEAR(2.0 / 160, control(m_sGroup2, "playposition"), 0.001);
 }

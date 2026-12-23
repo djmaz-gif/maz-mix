@@ -1,6 +1,7 @@
 #include "library/autodj/djmix.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <vector>
 
@@ -15,11 +16,26 @@ namespace {
 using mixxx::audio::FramePos;
 
 constexpr int kBeatsPerBar = 4;
-constexpr int kBeatsPerPhrase = 16;
+constexpr int kBarsPerPhrase = 4;
 constexpr int kMinMixBeats = 8;
 constexpr int kMaxMixBeats = 64;
 constexpr int kMaxManualMixBeats = 16;
+constexpr int kMaxTailBeats = 16;
 constexpr int kCutBeats = 4;
+
+/// The longest break at the beginning of a track that is recognized
+constexpr int kMaxBreakBars = 32;
+/// How much louder the track must get after a break, if the bass comes in and
+/// if it was already there. Many verses are a bit quieter than the chorus.
+constexpr double kMinDropDecibels = 3.0;
+constexpr double kMinDropDecibelsWithBass = 5.0;
+constexpr double kMinBassDropDecibels = 4.0;
+/// Everything below this counts as silence
+constexpr double kMinDecibels = -24.0;
+/// A track is fading out when it gets this much quieter than usual
+constexpr double kFadedDecibels = -5.0;
+/// How many bars at the end of a track determine where its phrases start
+constexpr int kPhraseSearchBars = 48;
 constexpr double kDefaultFadeSeconds = 8.0;
 constexpr double kMinFadeSeconds = 0.2;
 
@@ -32,14 +48,6 @@ constexpr int kStemCount = 4;
 /// Rises from 0 to 1 while progress moves from begin to end.
 double ramp(double progress, double begin, double end) {
     return std::clamp((progress - begin) / (end - begin), 0.0, 1.0);
-}
-
-int floorToMultiple(int value, int step) {
-    return static_cast<int>(std::floor(static_cast<double>(value) / step)) * step;
-}
-
-int ceilToMultiple(int value, int step) {
-    return static_cast<int>(std::ceil(static_cast<double>(value) / step)) * step;
 }
 
 /// Counts the beats of a track from a beat known (or assumed) to be the first
@@ -70,6 +78,10 @@ class BeatCounter {
         const auto it = m_beats.iteratorFrom(position);
         const int beat = it - m_origin;
         return *it > position ? beat - 1 : beat;
+    }
+
+    double halfBeatFrames(int beat) const {
+        return (position(beat + 1) - position(beat)) / 2;
     }
 
     mixxx::Bpm bpmAt(int beat, mixxx::audio::SampleRate sampleRate) const {
@@ -120,29 +132,214 @@ Plan makeFade(const TrackInfo& from,
     const double begin = now ? position
                              : std::max(position, end - frames(from, fadeSeconds));
     plan.fromBegin = FramePos(begin);
+    plan.fromSwap = plan.fromBegin;
     plan.fromEnd = FramePos(std::min(begin + frames(from, fadeSeconds), from.trackEnd.value()));
     plan.toStart = FramePos(toStart);
     return plan;
 }
 
+double loudness(const Bar& bar) {
+    const auto limited = [](double value) {
+        return std::max(value, kMinDecibels);
+    };
+    return 0.5 * limited(bar.low) + 0.25 * limited(bar.mid) + 0.25 * limited(bar.high);
+}
+
+/// The first bar at or after the position, allowing it to be a bit late
+int nextBar(const std::vector<Bar>& bars, FramePos position, double tolerance) {
+    const auto it = std::find_if(bars.begin(), bars.end(), [&](const Bar& bar) {
+        return bar.position.value() + tolerance >= position.value();
+    });
+    return static_cast<int>(it - bars.begin());
+}
+
 } // namespace
 
-std::optional<double> matchingRateRatio(
-        mixxx::Bpm fromBpm, mixxx::Bpm toBpm, double toRateRatio) {
+std::optional<TempoMatch> matchTempo(mixxx::Bpm fromBpm,
+        mixxx::Bpm toBpm,
+        double toRateRatio,
+        bool canChangeOutgoing) {
     if (!fromBpm.isValid() || !toBpm.isValid() || toRateRatio <= 0) {
         return std::nullopt;
     }
-    std::optional<double> best;
-    double bestChange = kMaxTempoChange;
+    // Change required if the incoming track does it alone
+    double best = 0;
     for (const double factor : {1.0, 0.5, 2.0}) {
-        const double rateRatio = fromBpm.value() * factor / toBpm.value();
-        const double change = std::abs(rateRatio / toRateRatio - 1.0);
-        if (change <= bestChange) {
-            best = rateRatio;
-            bestChange = change;
+        const double change = fromBpm.value() * factor / (toBpm.value() * toRateRatio);
+        if (best == 0 || std::abs(std::log(change)) < std::abs(std::log(best))) {
+            best = change;
+        }
+    }
+    const double amount = std::exp(std::abs(std::log(best))) - 1.0;
+    TempoMatch match;
+    if (amount <= (canChangeOutgoing ? kMaxTempoChange : kMaxHurriedTempoChange)) {
+        match.toRateRatio = toRateRatio * best;
+        return match;
+    }
+    if (canChangeOutgoing && amount <= kMaxSharedTempoChange) {
+        match.fromFactor = 1.0 / std::sqrt(best);
+        match.toRateRatio = toRateRatio * std::sqrt(best);
+        return match;
+    }
+    return std::nullopt;
+}
+
+std::vector<Bar> findBars(
+        const mixxx::Beats& beats, FramePos downbeat, FramePos trackEnd) {
+    std::vector<Bar> bars;
+    const auto add = [&bars, trackEnd](FramePos position) {
+        if (position.value() >= 0 && position < trackEnd) {
+            Bar bar;
+            bar.position = position;
+            bars.push_back(bar);
+        }
+    };
+
+    auto it = beats.cfirstmarker();
+    if (!beats.hasBars()) {
+        it = beats.iteratorFrom(downbeat);
+        const auto previous = std::prev(it);
+        if (downbeat - *previous < *it - downbeat) {
+            it = previous;
+        }
+    }
+    const auto origin = it;
+    while ((*it).value() >= 0) {
+        it -= kBeatsPerBar;
+    }
+    for (; it != origin; it += kBeatsPerBar) {
+        add(*it);
+    }
+    if (beats.hasBars()) {
+        for (const mixxx::BeatMarker& marker : beats.getMarkers()) {
+            const int count = std::max(1, marker.beatsTillNextMarker() / kBeatsPerBar);
+            for (int i = 0; i < count; ++i) {
+                add(*(it + i * kBeatsPerBar));
+            }
+            it += marker.beatsTillNextMarker();
+        }
+    }
+    for (; *it < trackEnd; it += kBeatsPerBar) {
+        add(*it);
+    }
+    return bars;
+}
+
+void measureBars(const Track& track, std::vector<Bar>* pBars) {
+    const ConstWaveformPointer pWaveform = track.getWaveform();
+    if (!pWaveform || pBars->empty()) {
+        return;
+    }
+    const int dataSize = pWaveform->getDataSize();
+    if (dataSize <= 0 || pWaveform->getCompletion() < dataSize ||
+            pWaveform->getAudioVisualRatio() <= 0) {
+        return;
+    }
+    const auto index = [&](FramePos position) {
+        return std::clamp(static_cast<int>(position.value() /
+                                  pWaveform->getAudioVisualRatio()) *
+                        2,
+                0,
+                dataSize);
+    };
+    const auto decibels = [](double sum, int count) {
+        return 10 * std::log10(sum / std::max(1, count) + 0.01);
+    };
+    for (size_t i = 0; i < pBars->size(); ++i) {
+        const int begin = index((*pBars)[i].position);
+        const int end = i + 1 < pBars->size() ? index((*pBars)[i + 1].position) : dataSize;
+        double low = 0;
+        double mid = 0;
+        double high = 0;
+        for (int k = begin; k < end; ++k) {
+            low += std::pow(pWaveform->getLow(k), 2);
+            mid += std::pow(pWaveform->getMid(k), 2);
+            high += std::pow(pWaveform->getHigh(k), 2);
+        }
+        (*pBars)[i].low = decibels(low, end - begin);
+        (*pBars)[i].mid = decibels(mid, end - begin);
+        (*pBars)[i].high = decibels(high, end - begin);
+    }
+    for (const auto pBand : {&Bar::low, &Bar::mid, &Bar::high}) {
+        std::vector<double> values;
+        for (const Bar& bar : *pBars) {
+            values.push_back(bar.*pBand);
+        }
+        const auto median = values.begin() + values.size() / 2;
+        std::nth_element(values.begin(), median, values.end());
+        for (Bar& bar : *pBars) {
+            bar.*pBand -= *median;
+        }
+    }
+}
+
+std::optional<int> findDrop(const std::vector<Bar>& bars, int firstBar) {
+    constexpr int kBarsAfter = 4;
+    const int last = std::min(firstBar + kMaxBreakBars,
+            static_cast<int>(bars.size()) - 2 * kBarsAfter);
+    std::optional<int> best;
+    double bestRise = 0;
+    double sumBefore = 0;
+    double sumLowBefore = 0;
+    for (int bar = firstBar + 1; bar <= last; ++bar) {
+        sumBefore += loudness(bars[bar - 1]);
+        sumLowBefore += std::max(bars[bar - 1].low, kMinDecibels);
+        double rise = -sumBefore / (bar - firstBar);
+        double lowRise = -sumLowBefore / (bar - firstBar);
+        for (int i = 0; i < kBarsAfter; ++i) {
+            rise += loudness(bars[bar + i]) / kBarsAfter;
+            lowRise += std::max(bars[bar + i].low, kMinDecibels) / kBarsAfter;
+        }
+        const double required = lowRise >= kMinBassDropDecibels
+                ? kMinDropDecibels
+                : kMinDropDecibelsWithBass;
+        // The change must happen right here
+        const double step = loudness(bars[bar]) - loudness(bars[bar - 1]);
+        if (rise >= required && rise > bestRise && step > 0.5 * kMinDropDecibels) {
+            best = bar;
+            bestRise = rise;
         }
     }
     return best;
+}
+
+std::vector<bool> findPhrases(const std::vector<Bar>& bars, int endBar) {
+    std::array<double, kBarsPerPhrase> changes = {};
+    const int size = static_cast<int>(bars.size());
+    endBar = std::min(endBar, size - 1);
+    for (int bar = std::max(2, endBar - kPhraseSearchBars); bar < endBar; ++bar) {
+        for (const auto pBand : {&Bar::low, &Bar::mid, &Bar::high}) {
+            const auto value = [&](int i) {
+                return std::max(bars[i].*pBand, kMinDecibels);
+            };
+            changes[bar % kBarsPerPhrase] += std::abs(value(bar) + value(bar + 1) -
+                    value(bar - 1) - value(bar - 2));
+        }
+    }
+    const int phase = static_cast<int>(
+            std::max_element(changes.begin(), changes.end()) - changes.begin());
+    std::vector<bool> phrases(size);
+    for (int bar = 0; bar < size; ++bar) {
+        phrases[bar] = bar % kBarsPerPhrase == phase;
+    }
+    return phrases;
+}
+
+double Plan::progressAt(FramePos position) const {
+    if (position >= fromEnd) {
+        return 1.0;
+    }
+    if (position <= fromBegin) {
+        return 0.0;
+    }
+    if (beats <= 0) {
+        return (position - fromBegin) / (fromEnd - fromBegin);
+    }
+    const double swap = static_cast<double>(leadBeats) / beats;
+    if (position < fromSwap) {
+        return swap * (position - fromBegin) / (fromSwap - fromBegin);
+    }
+    return swap + (1.0 - swap) * (position - fromSwap) / (fromEnd - fromSwap);
 }
 
 Plan makePlan(const TrackInfo& from,
@@ -151,100 +348,180 @@ Plan makePlan(const TrackInfo& from,
         bool now,
         bool keepToPosition) {
     const Plan fade = makeFade(from, to, transitionSeconds, now, keepToPosition);
-    if (!from.pBeats || !to.pBeats) {
+    if (!from.pBeats || !to.pBeats || from.bars.empty() || to.bars.empty()) {
         return fade;
     }
+    const BeatCounter fromBeats(*from.pBeats, from.bars.front().position);
+    const BeatCounter toBeats(*to.pBeats, to.bars.front().position);
 
-    const BeatCounter fromBeats(*from.pBeats,
-            from.downbeat.isValid() ? from.downbeat : from.start);
-    const BeatCounter toBeats(*to.pBeats,
-            to.downbeat.isValid() ? to.downbeat : to.start);
-
-    // The incoming track starts with a bar
-    int toBeat;
-    if (keepToPosition) {
-        toBeat = toBeats.closestBeat(to.position);
-    } else {
-        toBeat = toBeats.closestBeat(to.start);
-        if (to.downbeat.isValid()) {
-            toBeat = ceilToMultiple(toBeat, kBeatsPerBar);
+    // Where the outgoing track is over. Don't mix while it fades out, unless
+    // the user has set the end.
+    const int firstBeat = fromBeats.nextBeat(from.position);
+    int lastBeat = fromBeats.previousBeat(from.end);
+    if (!from.outroStart.isValid()) {
+        const int barCount = static_cast<int>(from.bars.size());
+        for (int bar = barCount - 1; bar >= barCount * 2 / 3; --bar) {
+            if (loudness(from.bars[bar]) >= kFadedDecibels) {
+                if (bar + 1 < barCount) {
+                    lastBeat = std::min(lastBeat,
+                            fromBeats.closestBeat(from.bars[bar + 1].position));
+                }
+                break;
+            }
         }
     }
-    while (toBeats.position(toBeat).value() < 0) {
-        toBeat += keepToPosition ? 1 : kBeatsPerBar;
-    }
 
-    const int firstBeat = fromBeats.nextBeat(from.position);
-    const int lastBeat = fromBeats.previousBeat(from.end);
     const mixxx::Bpm fromBpm = fromBeats.bpmAt(
             std::max(firstBeat, lastBeat - kMaxManualMixBeats), from.sampleRate);
+
+    // The first bar of the incoming track
+    int toFirstBar;
+    int toBeat = 0;
+    if (keepToPosition) {
+        toBeat = toBeats.closestBeat(to.position);
+        if (toBeats.position(toBeat).value() < 0) {
+            ++toBeat;
+        }
+        toFirstBar = nextBar(to.bars, toBeats.position(toBeat), toBeats.halfBeatFrames(toBeat));
+    } else {
+        toFirstBar = nextBar(to.bars, to.start, toBeats.halfBeatFrames(0));
+        if (toFirstBar < static_cast<int>(to.bars.size())) {
+            toBeat = toBeats.closestBeat(to.bars[toFirstBar].position);
+        }
+    }
+    if (toFirstBar >= static_cast<int>(to.bars.size())) {
+        return fade;
+    }
     const mixxx::Bpm toBpm = toBeats.bpmAt(toBeat, to.sampleRate);
-    if (!fromBpm.isValid() || !toBpm.isValid()) {
+    if (!fromBpm.isValid() || !toBpm.isValid() || lastBeat <= firstBeat) {
         return fade;
     }
     const double beatSeconds = 60.0 / (fromBpm.value() * from.rateRatio);
 
-    Plan plan;
-    plan.toStart = toBeats.position(toBeat);
+    const bool canChangeOutgoing = !now &&
+            (from.tempoAdjusted || lastBeat - firstBeat > 2 * kTempoApproachBeats);
+    const std::optional<TempoMatch> tempo =
+            matchTempo(mixxx::Bpm(fromBpm.value() * from.rateRatio),
+                    toBpm,
+                    to.rateRatio,
+                    canChangeOutgoing);
 
-    int beats;
-    if (matchingRateRatio(mixxx::Bpm(fromBpm.value() * from.rateRatio),
-                toBpm,
-                to.rateRatio)) {
+    // The incoming track takes over when all of its instruments are there
+    Plan plan;
+    int toSwapBeat = toBeat; // unknown
+    if (to.introEnd.isValid() && to.introEnd > toBeats.position(toBeat)) {
+        // The markers set by the user are more accurate than any guess
+        toSwapBeat = toBeats.closestBeat(to.introEnd);
+    } else if (const auto drop = findDrop(to.bars, toFirstBar)) {
+        toSwapBeat = toBeats.closestBeat(to.bars[*drop].position);
+        plan.isBreak = true;
+    }
+    if (toSwapBeat <= toBeat) {
+        toSwapBeat = toBeat;
+        plan.isBreak = false;
+    }
+
+    int lead = 0;
+    int tail = kCutBeats;
+    if (tempo) {
         plan.style = Style::Beatmatched;
-        beats = kMinMixBeats;
-        while (beats < kMaxMixBeats && beats * beatSeconds < transitionSeconds) {
+        int beats = kMinMixBeats;
+        while (beats < (now ? kMaxManualMixBeats : kMaxMixBeats) &&
+                beats * beatSeconds < transitionSeconds) {
             beats *= 2;
         }
-        // The markers set by the user are more accurate than any guess
-        if (to.introEnd.isValid() && to.introEnd > plan.toStart) {
-            const double introSeconds = seconds(to, to.introEnd - plan.toStart);
-            beats = std::clamp(
-                    static_cast<int>(std::round(introSeconds / beatSeconds / kBeatsPerBar)) *
-                            kBeatsPerBar,
-                    kMinMixBeats,
-                    kMaxMixBeats);
-        }
-        if (now) {
-            beats = std::min(beats, kMaxManualMixBeats);
-        }
         // Leave enough of the incoming track for the transition after this one
-        const double toSeconds = seconds(to, to.end - plan.toStart);
+        const double toSeconds = seconds(to, to.end - toBeats.position(toBeat));
         while (beats > kMinMixBeats && beats * beatSeconds > toSeconds / 3) {
-            beats = std::max(kMinMixBeats, beats / 2);
+            beats /= 2;
+        }
+        lead = beats / 2;
+        tail = std::min(beats / 2, kMaxTailBeats);
+        if (toSwapBeat > toBeat) {
+            lead = std::min(toSwapBeat - toBeat, now ? kMaxManualMixBeats : kMaxMixBeats);
+            if (lead * beatSeconds > toSeconds / 3) {
+                lead = beats / 2;
+            }
         }
     } else {
         plan.style = Style::Cut;
-        beats = kCutBeats;
+        // Don't leave the dance floor alone with a break
+        if (!keepToPosition) {
+            toBeat = toSwapBeat;
+        }
+        toSwapBeat = toBeat;
+        plan.isBreak = false;
     }
-    const int minBeats = std::min(beats, kMinMixBeats);
 
-    int beginBeat;
-    if (now) {
-        beginBeat = ceilToMultiple(firstBeat, kBeatsPerBar);
-    } else if (from.outroStart.isValid() &&
-            fromBeats.closestBeat(from.outroStart) >= firstBeat) {
-        beginBeat = fromBeats.closestBeat(from.outroStart);
-    } else {
-        beginBeat = floorToMultiple(lastBeat - beats, kBeatsPerPhrase);
-        if (beginBeat < firstBeat) {
-            // It is too late for a full transition, look for a shorter one
-            beginBeat = ceilToMultiple(firstBeat, kBeatsPerPhrase);
-            if (beginBeat + minBeats > lastBeat) {
-                beginBeat = ceilToMultiple(firstBeat, kBeatsPerBar);
+    // Find the place for it in the outgoing track
+    const bool useOutro = from.outroStart.isValid() &&
+            fromBeats.closestBeat(from.outroStart) >= firstBeat &&
+            fromBeats.closestBeat(from.outroStart) + kMinMixBeats <= lastBeat;
+    const auto findSwap = [&](int lead, int tail) -> std::optional<int> {
+        const auto fits = [&](int swapBeat) {
+            return swapBeat - lead >= firstBeat && swapBeat + tail <= lastBeat;
+        };
+        const int barCount = static_cast<int>(from.bars.size());
+        if (now) {
+            const int bar = nextBar(from.bars, from.position, 0);
+            if (bar >= barCount) {
+                return std::nullopt;
+            }
+            const int swapBeat = fromBeats.closestBeat(from.bars[bar].position) + lead;
+            return fits(swapBeat) ? std::make_optional(swapBeat) : std::nullopt;
+        }
+        if (useOutro) {
+            const int swapBeat = fromBeats.closestBeat(from.outroStart) + lead;
+            return fits(swapBeat) ? std::make_optional(swapBeat) : std::nullopt;
+        }
+        const int endBar = nextBar(from.bars, fromBeats.position(lastBeat), 0);
+        const std::vector<bool> phrases = findPhrases(from.bars, endBar);
+        std::optional<int> anyBar;
+        for (int bar = barCount - 1; bar >= 0; --bar) {
+            const int swapBeat = fromBeats.closestBeat(from.bars[bar].position);
+            if (!fits(swapBeat)) {
+                continue;
+            }
+            if (phrases[bar]) {
+                return swapBeat;
+            }
+            if (!anyBar) {
+                anyBar = swapBeat;
             }
         }
+        return anyBar;
+    };
+    std::optional<int> swapBeat = findSwap(lead, tail);
+    while (!swapBeat && lead + tail > kMinMixBeats) {
+        // It is too late for a full transition, look for a shorter one
+        if (tail > kCutBeats) {
+            tail = std::max(kCutBeats, tail / 2 / kBeatsPerBar * kBeatsPerBar);
+        } else {
+            lead = std::max(kCutBeats, lead / 2 / kBeatsPerBar * kBeatsPerBar);
+        }
+        swapBeat = findSwap(lead, tail);
     }
-    if (beginBeat + beats > lastBeat) {
-        beats = floorToMultiple(lastBeat - beginBeat, kBeatsPerBar);
-    }
-    if (beats < minBeats) {
+    if (!swapBeat) {
         return fade;
     }
+    if (toSwapBeat > toBeat) {
+        toBeat = std::max(toBeat, toSwapBeat - lead);
+    }
 
-    plan.beats = beats;
-    plan.fromBegin = fromBeats.position(beginBeat);
-    plan.fromEnd = fromBeats.position(beginBeat + beats);
+    plan.beats = lead + tail;
+    plan.leadBeats = lead;
+    plan.toStart = toBeats.position(toBeat);
+    plan.fromBegin = fromBeats.position(*swapBeat - lead);
+    plan.fromSwap = fromBeats.position(*swapBeat);
+    plan.fromEnd = fromBeats.position(*swapBeat + tail);
+    if (plan.toStart.value() < 0) {
+        return fade;
+    }
+    if (tempo) {
+        plan.fromTempoFactor = tempo->fromFactor;
+        plan.fromTempoBegin = fromBeats.position(*swapBeat - lead - kTempoApproachBeats);
+        plan.toRateRatio = tempo->toRateRatio;
+    }
     return plan;
 }
 
@@ -252,17 +529,28 @@ Levels incomingLevels(const Plan& plan, double progress, bool hasStems) {
     Levels levels;
     switch (plan.style) {
     case Style::Beatmatched: {
-        const double swapEnd = 0.5 + 1.0 / plan.beats;
-        levels.volume = ramp(progress, 0.0, 0.15);
+        // Beats since the swap, negative before
+        const double beat = progress * plan.beats - plan.leadBeats;
+        const double lead = plan.leadBeats;
+        levels.volume = ramp(beat, -lead, -lead + (plan.isBreak ? 1.0 : 4.0));
+        const double swap = ramp(beat, 0.0, 1.0);
         if (hasStems) {
-            // Melody first, then the drums, then the bass and the vocals
-            levels.stems[kStemDrums] = ramp(progress, 0.2, 0.25);
-            levels.stems[kStemBass] = ramp(progress, 0.5, swapEnd);
-            levels.stems[kStemVocals] = ramp(progress, 0.5, swapEnd);
+            levels.stems[kStemBass] = swap;
+            if (plan.isBreak) {
+                levels.stems[kStemVocals] = ramp(beat, -lead + 2.0, -lead + 3.0);
+            } else {
+                // Melody first, then the drums, then the bass and the vocals
+                levels.stems[kStemDrums] = ramp(beat, -0.5 * lead, -0.5 * lead + 1.0);
+                levels.stems[kStemVocals] = swap;
+            }
         } else {
-            levels.low = ramp(progress, 0.5, swapEnd);
-            levels.mid = 0.5 + 0.5 * ramp(progress, 0.3, 0.6);
-            levels.high = 0.6 + 0.4 * ramp(progress, 0.2, 0.5);
+            levels.low = swap;
+            if (plan.isBreak) {
+                levels.mid = 0.8 + 0.2 * swap;
+            } else {
+                levels.mid = 0.5 + 0.5 * ramp(beat, -0.5 * lead, 0.0);
+                levels.high = 0.6 + 0.4 * ramp(beat, -0.7 * lead, 0.0);
+            }
         }
     } break;
     case Style::Cut:
@@ -278,18 +566,23 @@ Levels outgoingLevels(const Plan& plan, double progress, bool hasStems) {
     Levels levels;
     switch (plan.style) {
     case Style::Beatmatched: {
-        const double swapEnd = 0.5 + 1.0 / plan.beats;
-        levels.volume = 1.0 - ramp(progress, 0.7, 1.0);
+        const double beat = progress * plan.beats - plan.leadBeats;
+        const double lead = plan.leadBeats;
+        const double tail = plan.beats - plan.leadBeats;
+        const double swap = ramp(beat, 0.0, 1.0);
+        levels.volume = 1.0 - ramp(beat, 0.25 * tail, tail);
         if (hasStems) {
             // The vocals are gone before those of the incoming track start
-            levels.stems[kStemVocals] = 1.0 - ramp(progress, 0.35, 0.5);
-            levels.stems[kStemBass] = 1.0 - ramp(progress, 0.5, swapEnd);
-            levels.stems[kStemDrums] = 1.0 - ramp(progress, 0.5, swapEnd);
-            levels.stems[kStemMelody] = 1.0 - ramp(progress, 0.6, 0.95);
+            levels.stems[kStemVocals] = 1.0 -
+                    (plan.isBreak ? ramp(beat, -lead, -lead + 2.0)
+                                  : ramp(beat, -0.3 * lead, 0.0));
+            levels.stems[kStemBass] = 1.0 - swap;
+            levels.stems[kStemDrums] = 1.0 - swap;
+            levels.stems[kStemMelody] = 1.0 - ramp(beat, 0.0, 0.9 * tail);
         } else {
-            levels.low = 1.0 - ramp(progress, 0.5, swapEnd);
-            levels.mid = 1.0 - 0.7 * ramp(progress, 0.5, 0.8);
-            levels.high = 1.0 - 0.6 * ramp(progress, 0.55, 0.85);
+            levels.low = 1.0 - swap;
+            levels.mid = 1.0 - 0.7 * ramp(beat, 0.0, 0.5 * tail);
+            levels.high = 1.0 - 0.6 * ramp(beat, 0.0, 0.7 * tail);
         }
     } break;
     case Style::Cut:
@@ -435,6 +728,10 @@ void DeckControls::setRateRatio(double rateRatio) {
     m_rateRatio.proxy->set(rateRatio);
 }
 
+void DeckControls::enableKeylock() {
+    m_keylock.proxy->set(1.0);
+}
+
 void DeckControls::restoreRateRatio() {
     m_rateRatio.restore();
     m_keylock.restore();
@@ -450,8 +747,7 @@ void DeckControls::lead() {
 }
 
 void DeckControls::follow() {
-    // Without key lock the matched tempo would detune the track
-    m_keylock.proxy->set(1.0);
+    enableKeylock();
     // Starting on the beat requires quantize
     m_quantize.proxy->set(1.0);
     m_syncEnabled.set(1.0);

@@ -79,12 +79,9 @@ DeckAttributes::DeckAttributes(int index,
           m_sampleRate(group, "track_samplerate"),
           m_rateRatio(group, "rate_ratio"),
           m_pPlayer(pPlayer) {
-    connect(m_pPlayer, &BaseTrackPlayer::newTrackLoaded,
-            this, &DeckAttributes::slotTrackLoaded);
-    connect(m_pPlayer, &BaseTrackPlayer::loadingTrack,
-            this, &DeckAttributes::slotLoadingTrack);
-    connect(m_pPlayer, &BaseTrackPlayer::playerEmpty,
-            this, &DeckAttributes::slotPlayerEmpty);
+    connect(m_pPlayer, &BaseTrackPlayer::newTrackLoaded, this, &DeckAttributes::slotTrackLoaded);
+    connect(m_pPlayer, &BaseTrackPlayer::loadingTrack, this, &DeckAttributes::slotLoadingTrack);
+    connect(m_pPlayer, &BaseTrackPlayer::playerEmpty, this, &DeckAttributes::slotPlayerEmpty);
     m_playPos.connectValueChanged(this, &DeckAttributes::slotPlayPosChanged);
     m_play.connectValueChanged(this, &DeckAttributes::slotPlayChanged);
     m_introStartPos.connectValueChanged(this, &DeckAttributes::slotIntroStartPositionChanged);
@@ -123,6 +120,18 @@ void DeckAttributes::slotOutroEndPositionChanged(double v) {
 }
 
 void DeckAttributes::slotTrackLoaded(TrackPointer pTrack) {
+    disconnect(m_beatsConnection);
+    disconnect(m_waveformConnection);
+    if (pTrack) {
+        m_beatsConnection = connect(pTrack.get(),
+                &Track::beatsUpdated,
+                this,
+                &DeckAttributes::slotTrackAnalyzed);
+        m_waveformConnection = connect(pTrack.get(),
+                &Track::waveformUpdated,
+                this,
+                &DeckAttributes::slotTrackAnalyzed);
+    }
     emit trackLoaded(this, pTrack);
 }
 
@@ -138,6 +147,10 @@ void DeckAttributes::slotPlayerEmpty() {
 void DeckAttributes::slotRateChanged(double v) {
     Q_UNUSED(v);
     emit rateChanged(this);
+}
+
+void DeckAttributes::slotTrackAnalyzed() {
+    emit trackAnalyzed(this);
 }
 
 void DeckAttributes::slotOrientationChanged(double v) {
@@ -165,6 +178,9 @@ AutoDJProcessor::AutoDJProcessor(
           m_crossfaderStartCenter(false),
           m_djMixActive(false),
           m_djMixToDeckWasPlaying(false),
+          m_pPreparedDeck(nullptr),
+          m_pTempoApproachDeck(nullptr),
+          m_tempoApproachFromRate(1.0),
           m_pTempoReturnDeck(nullptr),
           m_tempoReturnBegin(0.0),
           m_tempoReturnEnd(0.0),
@@ -411,7 +427,7 @@ AutoDJProcessor::AutoDJError AutoDJProcessor::skipNext() {
         TrackId leftId = pLeftDeck->getLoadedTrack()->getId();
         TrackId rightId = pRightDeck->getLoadedTrack()->getId();
         if (nextId == leftId || nextId == rightId) {
-        // One of the playing tracks is still on top of playlist, remove second item
+            // One of the playing tracks is still on top of playlist, remove second item
             m_pAutoDJTableModel->removeTrack(m_pAutoDJTableModel->index(1, 0));
         } else {
             m_pAutoDJTableModel->removeTrack(m_pAutoDJTableModel->index(0, 0));
@@ -605,6 +621,15 @@ AutoDJProcessor::AutoDJError AutoDJProcessor::toggleAutoDJ(bool enable) {
                 &AutoDJProcessor::playerRateChanged);
 
         connect(pLeftDeck,
+                &DeckAttributes::trackAnalyzed,
+                this,
+                &AutoDJProcessor::playerTrackAnalyzed);
+        connect(pRightDeck,
+                &DeckAttributes::trackAnalyzed,
+                this,
+                &AutoDJProcessor::playerTrackAnalyzed);
+
+        connect(pLeftDeck,
                 &DeckAttributes::orientationChanged,
                 this,
                 &AutoDJProcessor::playerOrientationChanged);
@@ -755,7 +780,7 @@ void AutoDJProcessor::crossfaderChanged(double value) {
 }
 
 void AutoDJProcessor::playerPositionChanged(DeckAttributes* pAttributes,
-                                            double thisPlayPosition) {
+        double thisPlayPosition) {
     // qDebug() << "player" << pAttributes->group << "PositionChanged(" << value << ")";
     if (m_eState == ADJ_DISABLED) {
         // nothing to do
@@ -865,7 +890,8 @@ void AutoDJProcessor::playerPositionChanged(DeckAttributes* pAttributes,
         }
     }
 
-    if (!m_djMixActive && otherDeck->pMixControls && !otherDeckPlaying) {
+    if (!m_djMixActive && otherDeck->pMixControls && !otherDeckPlaying &&
+            otherDeck != m_pPreparedDeck) {
         // The outgoing track of the last DJ mix is silent by now, its faders
         // can be moved without being heard.
         otherDeck->pMixControls->restoreLevels();
@@ -874,6 +900,7 @@ void AutoDJProcessor::playerPositionChanged(DeckAttributes* pAttributes,
     }
     if (thisDeckPlaying) {
         updateTempoReturn(thisDeck, thisPlayPosition);
+        updateTempoApproach(thisDeck, thisPlayPosition);
     }
 
     const bool fromDeckAtFadeOrEnd = fromDeckReachedFadeOrEnd(
@@ -1667,7 +1694,7 @@ void AutoDJProcessor::calculateTransition(DeckAttributes* pFromDeck,
             startPoint = toDeckPositionSeconds;
         }
         useFixedFadeTime(pFromDeck, pToDeck, fromDeckPosition, fromDeckEndPosition, startPoint);
-        }
+    }
     }
 
     // These are expected to be a fraction of the track length.
@@ -1748,6 +1775,12 @@ djmix::TrackInfo AutoDJProcessor::djMixTrackInfo(DeckAttributes* pDeck) const {
             info.end = outroEnd;
         }
     }
+    if (info.pBeats) {
+        info.bars = djmix::findBars(*info.pBeats,
+                info.downbeat.isValid() ? info.downbeat : info.start,
+                info.trackEnd);
+        djmix::measureBars(*pTrack, &info.bars);
+    }
     return info;
 }
 
@@ -1755,8 +1788,16 @@ void AutoDJProcessor::calculateDjMix(DeckAttributes* pFromDeck,
         DeckAttributes* pToDeck,
         bool now,
         bool seekToStartPoint) {
-    const djmix::TrackInfo from = djMixTrackInfo(pFromDeck);
-    const djmix::TrackInfo to = djMixTrackInfo(pToDeck);
+    djmix::TrackInfo from = djMixTrackInfo(pFromDeck);
+    djmix::TrackInfo to = djMixTrackInfo(pToDeck);
+    // The tempos the user has chosen, without the changes made for a mix
+    if (pFromDeck->pMixControls && !now) {
+        from.rateRatio = pFromDeck->pMixControls->originalRateRatio();
+        from.tempoAdjusted = m_pTempoApproachDeck == pFromDeck;
+    }
+    if (pToDeck->pMixControls) {
+        to.rateRatio = pToDeck->pMixControls->originalRateRatio();
+    }
     if (!from.sampleRate.isValid() || !to.sampleRate.isValid() ||
             !from.trackEnd.isValid() || !to.trackEnd.isValid() ||
             from.rateRatio <= 0 || to.rateRatio <= 0) {
@@ -1775,14 +1816,68 @@ void AutoDJProcessor::calculateDjMix(DeckAttributes* pFromDeck,
     pToDeck->fadeEndPos = 1.0;
     pFromDeck->isFromDeck = true;
     pToDeck->isFromDeck = false;
+    if (!m_djMixActive && !pToDeck->isPlaying()) {
+        prepareDjMixTempo(pToDeck);
+    }
 
     if (kLogger.debugEnabled()) {
         kLogger.debug() << "calculateDjMix" << pFromDeck->group
                         << "style" << static_cast<int>(m_djMixPlan.style)
-                        << "beats" << m_djMixPlan.beats
+                        << "beats" << m_djMixPlan.leadBeats << "of" << m_djMixPlan.beats
+                        << "break" << m_djMixPlan.isBreak
+                        << "tempo" << m_djMixPlan.fromTempoFactor << m_djMixPlan.toRateRatio
                         << pFromDeck->fadeBeginPos << pFromDeck->fadeEndPos
                         << pToDeck->startPos;
     }
+}
+
+void AutoDJProcessor::prepareDjMixTempo(DeckAttributes* pToDeck) {
+    if (m_djMixPlan.style == djmix::Style::Beatmatched) {
+        if (!pToDeck->pMixControls) {
+            pToDeck->pMixControls = std::make_unique<djmix::DeckControls>(pToDeck->group);
+        }
+        m_pPreparedDeck = pToDeck;
+        pToDeck->pMixControls->enableKeylock();
+        pToDeck->pMixControls->setRateRatio(m_djMixPlan.toRateRatio);
+    } else if (m_pPreparedDeck == pToDeck) {
+        m_pPreparedDeck = nullptr;
+        if (pToDeck->pMixControls) {
+            pToDeck->pMixControls->restoreRateRatio();
+            pToDeck->pMixControls.reset();
+        }
+    }
+}
+
+void AutoDJProcessor::updateTempoApproach(DeckAttributes* pDeck, double playPosition) {
+    if (m_transitionMode != TransitionMode::DjMix || m_eState != ADJ_IDLE ||
+            !pDeck->isFromDeck || m_djMixPlan.style != djmix::Style::Beatmatched ||
+            m_djMixPlan.fromTempoFactor == 1.0) {
+        return;
+    }
+    const double trackEnd = pDeck->trackEndPosition().value();
+    const double begin = m_djMixPlan.fromTempoBegin.value() / trackEnd;
+    if (playPosition < begin || pDeck->fadeBeginPos <= begin ||
+            playPosition >= pDeck->fadeBeginPos) {
+        return;
+    }
+    if (m_pTempoReturnDeck == pDeck) {
+        m_pTempoReturnDeck = nullptr;
+    }
+    if (!pDeck->pMixControls) {
+        pDeck->pMixControls = std::make_unique<djmix::DeckControls>(pDeck->group);
+        pDeck->pMixControls->enableKeylock();
+    }
+    if (m_pTempoApproachDeck != pDeck) {
+        m_pTempoApproachDeck = pDeck;
+        m_tempoApproachFromRate = pDeck->pMixControls->rateRatio();
+    }
+    // Arrive some beats ahead of the mix
+    const double progress = std::min(
+            1.0, (playPosition - begin) / (pDeck->fadeBeginPos - begin) / 0.9);
+    const double target =
+            pDeck->pMixControls->originalRateRatio() * m_djMixPlan.fromTempoFactor;
+    pDeck->pMixControls->setRateRatio(m_tempoApproachFromRate +
+            (target - m_tempoApproachFromRate) * progress);
 }
 
 void AutoDJProcessor::startDjMix(DeckAttributes* pFromDeck, DeckAttributes* pToDeck) {
@@ -1790,6 +1885,8 @@ void AutoDJProcessor::startDjMix(DeckAttributes* pFromDeck, DeckAttributes* pToD
     m_djMixActive = true;
     m_djMixToDeckWasPlaying = pToDeck->isPlaying();
     m_pTempoReturnDeck = nullptr;
+    m_pTempoApproachDeck = nullptr;
+    m_pPreparedDeck = nullptr;
     setCrossfader(0.0);
 
     auto pFromControls = std::make_unique<djmix::DeckControls>(pFromDeck->group);
@@ -1797,7 +1894,11 @@ void AutoDJProcessor::startDjMix(DeckAttributes* pFromDeck, DeckAttributes* pToD
         pFromControls->inheritOriginalTempo(*pFromDeck->pMixControls);
     }
     pFromDeck->pMixControls = std::move(pFromControls);
-    pToDeck->pMixControls = std::make_unique<djmix::DeckControls>(pToDeck->group);
+    auto pToControls = std::make_unique<djmix::DeckControls>(pToDeck->group);
+    if (pToDeck->pMixControls) {
+        pToControls->inheritOriginalTempo(*pToDeck->pMixControls);
+    }
+    pToDeck->pMixControls = std::move(pToControls);
 
     if (!m_djMixToDeckWasPlaying) {
         if (std::abs(pToDeck->playPosition() - pToDeck->startPos) > 1e-9) {
@@ -1807,6 +1908,10 @@ void AutoDJProcessor::startDjMix(DeckAttributes* pFromDeck, DeckAttributes* pToD
                 m_djMixPlan, 0.0, pToDeck->pMixControls->hasStems()));
     }
     if (m_djMixPlan.style == djmix::Style::Beatmatched && fromDeckPlaying) {
+        if (!m_djMixToDeckWasPlaying) {
+            // The right tempo from the first beat on
+            pToDeck->pMixControls->setRateRatio(m_djMixPlan.toRateRatio);
+        }
         pFromDeck->pMixControls->lead();
         pToDeck->pMixControls->follow();
     }
@@ -1822,10 +1927,10 @@ void AutoDJProcessor::updateDjMix(DeckAttributes* pFromDeck,
         pFromDeck->stop();
         return;
     }
-    const double length = pFromDeck->fadeEndPos - pFromDeck->fadeBeginPos;
-    const double progress = length > 0
-            ? std::clamp((fromPlayPosition - pFromDeck->fadeBeginPos) / length, 0.0, 1.0)
-            : 1.0;
+    const double progress = fromPlayPosition >= pFromDeck->fadeEndPos
+            ? 1.0
+            : m_djMixPlan.progressAt(mixxx::audio::FramePos(
+                      fromPlayPosition * pFromDeck->trackEndPosition().value()));
     m_transitionProgress = progress;
 
     if (!m_djMixToDeckWasPlaying) {
@@ -1890,6 +1995,8 @@ void AutoDJProcessor::updateTempoReturn(DeckAttributes* pDeck, double playPositi
 void AutoDJProcessor::releaseDjMix() {
     m_djMixActive = false;
     m_pTempoReturnDeck = nullptr;
+    m_pTempoApproachDeck = nullptr;
+    m_pPreparedDeck = nullptr;
     for (const auto& pDeck : m_decks) {
         if (!pDeck->pMixControls) {
             continue;
@@ -1970,6 +2077,12 @@ void AutoDJProcessor::playerTrackLoaded(DeckAttributes* pDeck, TrackPointer pTra
 
     if (pDeck->pMixControls && !m_djMixActive) {
         // The faders have not been reset after the last DJ mix
+        if (m_pPreparedDeck == pDeck) {
+            m_pPreparedDeck = nullptr;
+        }
+        if (m_pTempoApproachDeck == pDeck) {
+            m_pTempoApproachDeck = nullptr;
+        }
         pDeck->pMixControls->restoreLevels();
         pDeck->pMixControls->restoreRateRatio();
         pDeck->pMixControls.reset();
@@ -2026,7 +2139,8 @@ void AutoDJProcessor::playerTrackLoaded(DeckAttributes* pDeck, TrackPointer pTra
 }
 
 void AutoDJProcessor::playerLoadingTrack(DeckAttributes* pDeck,
-        TrackPointer pNewTrack, TrackPointer pOldTrack) {
+        TrackPointer pNewTrack,
+        TrackPointer pOldTrack) {
     if (kLogger.debugEnabled()) {
         kLogger.debug() << "playerLoadingTrack" << pDeck->group
                         << "new:" << (pNewTrack ? pNewTrack->getLocation() : "(null)")
@@ -2081,12 +2195,42 @@ void AutoDJProcessor::playerRateChanged(DeckAttributes* pAttributes) {
         // We don't want to recalculate a running transition
         return;
     }
+    if (pAttributes->pMixControls) {
+        // This is our own change for the DJ mix
+        return;
+    }
 
     DeckAttributes* fromDeck = getFromDeck();
     if (!fromDeck) {
         return;
     }
     calculateTransition(fromDeck, getOtherDeck(fromDeck), false);
+}
+
+void AutoDJProcessor::playerTrackAnalyzed(DeckAttributes* pAttributes) {
+    if (m_eState != ADJ_IDLE || m_transitionMode != TransitionMode::DjMix) {
+        return;
+    }
+    DeckAttributes* pFromDeck = getFromDeck();
+    if (!pFromDeck) {
+        return;
+    }
+    DeckAttributes* pToDeck = getOtherDeck(pFromDeck);
+    if (!pToDeck || pFromDeck->loading || pToDeck->loading || !pToDeck->getLoadedTrack()) {
+        return;
+    }
+    if (kLogger.debugEnabled()) {
+        kLogger.debug() << "playerTrackAnalyzed" << pAttributes->group;
+    }
+    // Beats and bars are known now. Move the incoming track to its new start,
+    // unless the user has cued it somewhere else.
+    const double tolerance = 0.05 / std::max(1.0, getEndSecond(pToDeck));
+    const bool isAtStart = !pToDeck->isPlaying() &&
+            std::abs(pToDeck->playPosition() - pToDeck->startPos) < tolerance;
+    calculateTransition(pFromDeck, pToDeck, isAtStart);
+    if (isAtStart && pToDeck->startPos != kKeepPosition) {
+        pToDeck->setPlayPosition(pToDeck->startPos);
+    }
 }
 
 void AutoDJProcessor::playerOrientationChanged(DeckAttributes* pAttributes) {

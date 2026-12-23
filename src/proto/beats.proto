@@ -14,6 +14,8 @@ message Beat {
   optional int32 frame_position = 1;
   optional bool enabled = 2 [ default = true ];
   optional Source source = 3 [ default = ANALYZER ];
+  // MaZ Mix: first beat of a section, usually a bar. Ignored by Mixxx.
+  optional bool marker = 100 [ default = false ];
 }
 
 message Bpm {
