@@ -2,6 +2,10 @@
 
 #include <dsp/transforms/FFT.h>
 
+#include <QCoreApplication>
+#include <QThread>
+#include <QThreadPool>
+#include <QtConcurrentRun>
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -77,7 +81,8 @@ struct Layer {
 
 /// Written such that compilers can vectorize loops around it, for x <= 0
 inline float fastExp(float x) {
-    x = std::max(x, -87.0f) * 1.44269504f;
+    // The limit is far from denormal numbers, they are very slow on x86
+    x = std::max(x, -50.0f) * 1.44269504f;
     const int i = static_cast<int>(x);
     const float f = (x - static_cast<float>(i)) * 0.693147181f;
     // -0.6931 < f <= 0
@@ -396,6 +401,18 @@ double melToHz(double mel) {
     return mel < 15.0 ? mel * 200.0 / 3.0 : 1000.0 * std::exp((mel - 15.0) * std::log(6.4) / 27.0);
 }
 
+/// Shared by all analyzers. Leaves some cores alone for the audio engine and
+/// the user interface.
+QThreadPool* threadPool() {
+    static QThreadPool* const s_pPool = [] {
+        auto* const pPool = new QThreadPool(QCoreApplication::instance());
+        pPool->setMaxThreadCount(std::max(1, QThread::idealThreadCount() - 2));
+        pPool->setThreadPriority(QThread::LowPriority);
+        return pPool;
+    }();
+    return s_pPool;
+}
+
 } // namespace
 
 struct BeatThis::Network {
@@ -530,10 +547,16 @@ BeatThis::BeatThis()
         : m_started(false),
           m_spectrumBegin(0),
           m_frameCount(0),
-          m_nextChunk(-kBorderFrames) {
+          m_nextChunk(-kBorderFrames),
+          m_canceled(false) {
 }
 
-BeatThis::~BeatThis() = default;
+BeatThis::~BeatThis() {
+    m_canceled = true;
+    for (Prediction& prediction : m_predictions) {
+        prediction.logits.waitForFinished();
+    }
+}
 
 bool BeatThis::load(const QByteArray& weights) {
     if (!weights.startsWith("BTH1")) {
@@ -633,6 +656,7 @@ void BeatThis::finish() {
                 : m_frameCount - (kChunkFrames - kBorderFrames);
         predict(start, std::min(kChunkFrames, m_frameCount + kBorderFrames - start));
     }
+    collectPredictions();
     m_spectrum.clear();
     m_samples.clear();
 }
@@ -648,12 +672,25 @@ void BeatThis::predict(int start, int frames) {
                 m_spectrum.begin() + static_cast<ptrdiff_t>(last - m_spectrumBegin) * kMels,
                 chunk.begin() + static_cast<ptrdiff_t>(first - start) * kMels);
     }
-    const Vector logits = m_pNetwork->run(chunk, frames);
-    const int end = std::min(start + frames - kBorderFrames, m_frameCount);
-    for (int frame = static_cast<int>(m_beats.size()); frame < end; ++frame) {
-        m_beats.push_back(logits[2 * static_cast<size_t>(frame - start)]);
-        m_downbeats.push_back(logits[2 * static_cast<size_t>(frame - start) + 1]);
+    m_predictions.push_back({start,
+            frames,
+            QtConcurrent::run(threadPool(),
+                    [this, frames, chunk = std::move(chunk)]() -> Vector {
+                        return m_canceled ? Vector() : m_pNetwork->run(chunk, frames);
+                    })});
+}
+
+void BeatThis::collectPredictions() {
+    for (Prediction& prediction : m_predictions) {
+        const Vector logits = prediction.logits.result();
+        const int start = prediction.start;
+        const int end = std::min(start + prediction.frames - kBorderFrames, m_frameCount);
+        for (int frame = static_cast<int>(m_beats.size()); frame < end; ++frame) {
+            m_beats.push_back(logits[2 * static_cast<size_t>(frame - start)]);
+            m_downbeats.push_back(logits[2 * static_cast<size_t>(frame - start) + 1]);
+        }
     }
+    m_predictions.clear();
 }
 
 } // namespace mixxx

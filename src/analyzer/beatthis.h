@@ -1,6 +1,8 @@
 #pragma once
 
 #include <QByteArray>
+#include <QFuture>
+#include <atomic>
 #include <memory>
 #include <vector>
 
@@ -27,6 +29,7 @@ class BeatThis {
     void process(const float* pSamples, int count);
     void finish();
 
+    /// Only available after finish().
     /// One logit per frame, a value above 0 means more likely than not.
     const std::vector<float>& beats() const {
         return m_beats;
@@ -40,7 +43,15 @@ class BeatThis {
 
     void addSamples(const float* pSamples, int count);
     void addFrames();
+    /// Runs the network in the background
     void predict(int start, int frames);
+    void collectPredictions();
+
+    struct Prediction {
+        int start;
+        int frames;
+        QFuture<std::vector<float>> logits;
+    };
 
     std::unique_ptr<Network> m_pNetwork;
     /// Samples not used up yet, extended by reflection at both ends
@@ -51,6 +62,8 @@ class BeatThis {
     int m_spectrumBegin;
     int m_frameCount;
     int m_nextChunk;
+    std::vector<Prediction> m_predictions;
+    std::atomic<bool> m_canceled;
     std::vector<float> m_beats;
     std::vector<float> m_downbeats;
 };

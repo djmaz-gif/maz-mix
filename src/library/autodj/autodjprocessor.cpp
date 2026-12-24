@@ -3,10 +3,14 @@
 #include <algorithm>
 #include <cmath>
 
+#include "analyzer/analyzerbeats.h"
+#include "analyzer/plugins/analyzermazbeats.h"
 #include "engine/channels/enginedeck.h"
+#include "library/rekordbox/rekordboxconstants.h"
 #include "mixer/basetrackplayer.h"
 #include "mixer/playermanager.h"
 #include "moc_autodjprocessor.cpp"
+#include "preferences/beatdetectionsettings.h"
 #include "track/track.h"
 #include "util/logger.h"
 #include "util/math.h"
@@ -21,6 +25,12 @@ constexpr double kTransitionPreferenceDefault = 10.0;
 constexpr double kKeepPosition = -1.0;
 // Duration of the return to the original tempo after a DJ mix
 constexpr double kTempoReturnSeconds = 20.0;
+// How many tracks of the queue are analyzed ahead of time for the DJ mix
+constexpr int kAnalyzeAheadTracks = 3;
+// A DJ mix that would start later than this needs a new plan
+constexpr double kMaxLateSeconds = 0.1;
+// "Fade now" doesn't wait longer than this for the beats
+constexpr int kMaxAnalysisWaitMillis = 90000;
 
 // A track needs to be longer than two callbacks to not stop AutoDJ
 constexpr double kMinimumTrackDurationSec = 0.2;
@@ -177,6 +187,7 @@ AutoDJProcessor::AutoDJProcessor(
           m_transitionMode(TransitionMode::DjMix),
           m_crossfaderStartCenter(false),
           m_djMixActive(false),
+          m_djMixNow(false),
           m_djMixToDeckWasPlaying(false),
           m_pPreparedDeck(nullptr),
           m_pTempoApproachDeck(nullptr),
@@ -227,6 +238,12 @@ AutoDJProcessor::AutoDJProcessor(
     m_transitionMode = m_pConfig->getValue(
             ConfigKey(kPreferenceGroup, kTransitionModePreferenceName),
             TransitionMode::DjMix);
+
+    m_fadeWhenAnalyzed.setSingleShot(true);
+    m_fadeWhenAnalyzed.setInterval(kMaxAnalysisWaitMillis);
+    connect(&m_fadeWhenAnalyzed, &QTimer::timeout, this, [this] {
+        fadeNow(true);
+    });
 }
 
 void AutoDJProcessor::slotNumberOfDecksChanged(int decks) {
@@ -267,7 +284,7 @@ AutoDJProcessor::AutoDJError AutoDJProcessor::shufflePlaylist(
     return ADJ_OK;
 }
 
-void AutoDJProcessor::fadeNow() {
+void AutoDJProcessor::fadeNow(bool hurry) {
     if (m_eState != ADJ_IDLE) {
         // we cannot fade if AutoDj is disabled or already fading
         return;
@@ -325,6 +342,19 @@ void AutoDJProcessor::fadeNow() {
         if (pFromDeck->loading || pToDeck->loading) {
             return;
         }
+        const TrackPointer pFromTrack = pFromDeck->getLoadedTrack();
+        const TrackPointer pToTrack = pToDeck->getLoadedTrack();
+        const bool hasBeats = pFromTrack && pToTrack &&
+                hasReliableBeats(*pFromTrack) && hasReliableBeats(*pToTrack);
+        if (!hasBeats && !hurry) {
+            // Mixing right now would only make the beats clash. Start as soon
+            // as they are known, see playerTrackAnalyzed()
+            if (!m_fadeWhenAnalyzed.isActive()) {
+                m_fadeWhenAnalyzed.start();
+            }
+            return;
+        }
+        m_fadeWhenAnalyzed.stop();
         // A changing tempo would move the transition again
         m_pTempoReturnDeck = nullptr;
         calculateDjMix(pFromDeck, pToDeck, true, false);
@@ -680,6 +710,9 @@ AutoDJProcessor::AutoDJError AutoDJProcessor::toggleAutoDJ(bool enable) {
         m_enabledAutoDJ.setAndConfirm(0.0);
         qDebug() << "Auto DJ disabled";
         m_eState = ADJ_DISABLED;
+        m_fadeWhenAnalyzed.stop();
+        m_djMixNow = false;
+        m_analyzedAhead.clear();
         disconnect(&m_coCrossfader,
                 &ControlProxy::valueChanged,
                 this,
@@ -947,6 +980,19 @@ void AutoDJProcessor::playerPositionChanged(DeckAttributes* pAttributes,
             (thisPlayPosition >= thisDeck->fadeBeginPos ||
                     (!thisDeckPlaying && fromDeckAtFadeOrEnd))) {
         if (m_eState == ADJ_IDLE) {
+            if (m_transitionMode == TransitionMode::DjMix && thisDeckPlaying &&
+                    !otherDeckPlaying &&
+                    (thisPlayPosition - thisDeck->fadeBeginPos) *
+                                    getEndSecond(thisDeck) >
+                            kMaxLateSeconds) {
+                // The user has skipped the begin of the transition. Starting
+                // anywhere in a bar would mess up the beats of both tracks,
+                // find a new place with the time left.
+                recalculateDjMix(thisDeck, otherDeck);
+                if (thisPlayPosition < thisDeck->fadeBeginPos) {
+                    return;
+                }
+            }
             if (thisDeckPlaying || thisPlayPosition >= 1.0 || fromDeckAtFadeOrEnd) {
                 // Set the state as FADING.
                 m_eState = thisDeck->isLeft() ? ADJ_LEFT_FADING : ADJ_RIGHT_FADING;
@@ -1775,6 +1821,7 @@ djmix::TrackInfo AutoDJProcessor::djMixTrackInfo(DeckAttributes* pDeck) const {
             info.end = outroEnd;
         }
     }
+    info.hasReliableBeats = !pTrack || hasReliableBeats(*pTrack);
     if (info.pBeats) {
         info.bars = djmix::findBars(*info.pBeats,
                 info.downbeat.isValid() ? info.downbeat : info.start,
@@ -1784,10 +1831,58 @@ djmix::TrackInfo AutoDJProcessor::djMixTrackInfo(DeckAttributes* pDeck) const {
     return info;
 }
 
+bool AutoDJProcessor::hasReliableBeats(const Track& track) const {
+    const mixxx::BeatsPointer pBeats = track.getBeats();
+    if (!pBeats) {
+        return false;
+    }
+    if (pBeats->hasBars() || track.isBpmLocked()) {
+        return true;
+    }
+    const QString subVersion = pBeats->getSubVersion();
+    if (subVersion.isEmpty()) {
+        // A grid that starts with the file is made from the BPM in the file
+        // tags. It has the right tempo, but the beats are anywhere.
+        return pBeats->firstBeat() > mixxx::audio::kStartFramePos;
+    }
+    if (subVersion == mixxx::rekordboxconstants::beatsSubversion) {
+        return true;
+    }
+    // Beats of another analyzer are about to be replaced
+    QString pluginId = BeatDetectionSettings(m_pConfig).getBeatPluginId();
+    if (pluginId.isEmpty()) {
+        pluginId = AnalyzerBeats::defaultPlugin().id();
+    }
+    return pluginId != mixxx::AnalyzerMazBeats::pluginInfo().id();
+}
+
+void AutoDJProcessor::analyzeUpcomingTracks() {
+    if (m_transitionMode != TransitionMode::DjMix || m_eState == ADJ_DISABLED) {
+        return;
+    }
+    const int count = std::min(kAnalyzeAheadTracks, m_pAutoDJTableModel->rowCount());
+    for (int row = 0; row < count; ++row) {
+        const TrackPointer pTrack =
+                m_pAutoDJTableModel->getTrack(m_pAutoDJTableModel->index(row, 0));
+        if (!pTrack || hasReliableBeats(*pTrack) ||
+                m_analyzedAhead.contains(pTrack->getId())) {
+            continue;
+        }
+        m_analyzedAhead.insert(pTrack->getId());
+        m_pPlayerManager->analyzeTrack(pTrack);
+    }
+}
+
 void AutoDJProcessor::calculateDjMix(DeckAttributes* pFromDeck,
         DeckAttributes* pToDeck,
         bool now,
         bool seekToStartPoint) {
+    if (now) {
+        m_djMixNow = true;
+    } else {
+        // Don't forget about it when something changes before the next bar
+        now = m_djMixNow;
+    }
     djmix::TrackInfo from = djMixTrackInfo(pFromDeck);
     djmix::TrackInfo to = djMixTrackInfo(pToDeck);
     // The tempos the user has chosen, without the changes made for a mix
@@ -1883,6 +1978,7 @@ void AutoDJProcessor::updateTempoApproach(DeckAttributes* pDeck, double playPosi
 void AutoDJProcessor::startDjMix(DeckAttributes* pFromDeck, DeckAttributes* pToDeck) {
     const bool fromDeckPlaying = pFromDeck->isPlaying();
     m_djMixActive = true;
+    m_djMixNow = false;
     m_djMixToDeckWasPlaying = pToDeck->isPlaying();
     m_pTempoReturnDeck = nullptr;
     m_pTempoApproachDeck = nullptr;
@@ -1994,6 +2090,7 @@ void AutoDJProcessor::updateTempoReturn(DeckAttributes* pDeck, double playPositi
 
 void AutoDJProcessor::releaseDjMix() {
     m_djMixActive = false;
+    m_djMixNow = false;
     m_pTempoReturnDeck = nullptr;
     m_pTempoApproachDeck = nullptr;
     m_pPreparedDeck = nullptr;
@@ -2125,6 +2222,7 @@ void AutoDJProcessor::playerTrackLoaded(DeckAttributes* pDeck, TrackPointer pTra
             // repeat a probably missed update
             playerPositionChanged(fromDeck, 1.0);
         }
+        analyzeUpcomingTracks();
     } else if (m_eState == ADJ_LEFT_FADING) {
         if (pDeck == getRightDeck()) {
             // restore the play state lost during loading
@@ -2148,6 +2246,8 @@ void AutoDJProcessor::playerLoadingTrack(DeckAttributes* pDeck,
     }
 
     pDeck->loading = true;
+    m_fadeWhenAnalyzed.stop();
+    m_djMixNow = false;
 
     // The Deck is loading an new track
 
@@ -2222,8 +2322,16 @@ void AutoDJProcessor::playerTrackAnalyzed(DeckAttributes* pAttributes) {
     if (kLogger.debugEnabled()) {
         kLogger.debug() << "playerTrackAnalyzed" << pAttributes->group;
     }
-    // Beats and bars are known now. Move the incoming track to its new start,
-    // unless the user has cued it somewhere else.
+    // Beats and bars are known now.
+    recalculateDjMix(pFromDeck, pToDeck);
+    if (m_fadeWhenAnalyzed.isActive()) {
+        fadeNow();
+    }
+}
+
+void AutoDJProcessor::recalculateDjMix(DeckAttributes* pFromDeck, DeckAttributes* pToDeck) {
+    // Move the incoming track to its new start, unless the user has cued it
+    // somewhere else.
     const double tolerance = 0.05 / std::max(1.0, getEndSecond(pToDeck));
     const bool isAtStart = !pToDeck->isPlaying() &&
             std::abs(pToDeck->playPosition() - pToDeck->startPos) < tolerance;
@@ -2258,6 +2366,7 @@ void AutoDJProcessor::playlistFirstTrackChanged() {
         } else if (!pRightDeck->isPlaying()) {
             loadNextTrackFromQueue(*pRightDeck);
         }
+        analyzeUpcomingTracks();
     }
 }
 

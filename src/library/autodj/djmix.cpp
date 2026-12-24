@@ -38,6 +38,8 @@ constexpr double kFadedDecibels = -5.0;
 constexpr int kPhraseSearchBars = 48;
 constexpr double kDefaultFadeSeconds = 8.0;
 constexpr double kMinFadeSeconds = 0.2;
+/// Keeps it short when the beats of both tracks don't match
+constexpr double kMaxUnmatchedFadeSeconds = 2.0;
 
 constexpr int kStemDrums = 0;
 constexpr int kStemBass = 1;
@@ -347,7 +349,16 @@ Plan makePlan(const TrackInfo& from,
         double transitionSeconds,
         bool now,
         bool keepToPosition) {
+    const bool hasReliableBeats = from.hasReliableBeats && to.hasReliableBeats;
+    if (!hasReliableBeats) {
+        transitionSeconds = transitionSeconds > 0
+                ? std::min(transitionSeconds, kMaxUnmatchedFadeSeconds)
+                : kMaxUnmatchedFadeSeconds;
+    }
     const Plan fade = makeFade(from, to, transitionSeconds, now, keepToPosition);
+    if (!hasReliableBeats) {
+        return fade;
+    }
     if (!from.pBeats || !to.pBeats || from.bars.empty() || to.bars.empty()) {
         return fade;
     }

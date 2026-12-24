@@ -1,7 +1,9 @@
 #pragma once
 
 #include <QObject>
+#include <QSet>
 #include <QString>
+#include <QTimer>
 #include <memory>
 #include <vector>
 
@@ -214,7 +216,8 @@ class AutoDJProcessor : public QObject {
 
     AutoDJError shufflePlaylist(const QModelIndexList& selectedIndices);
     AutoDJError skipNext();
-    void fadeNow();
+    /// @param hurry don't wait for the analysis of the tracks
+    void fadeNow(bool hurry = false);
     AutoDJError toggleAutoDJ(bool enable);
 
   signals:
@@ -297,6 +300,12 @@ class AutoDJProcessor : public QObject {
             DeckAttributes* pToDeck,
             bool now,
             bool seekToStartPoint);
+    /// Makes a new plan, e.g. because more is known about the tracks now
+    void recalculateDjMix(DeckAttributes* pFromDeck, DeckAttributes* pToDeck);
+    /// False if the track still has to be analyzed before its beats can be used
+    bool hasReliableBeats(const Track& track) const;
+    /// Analyzes the next tracks of the queue ahead of time for the DJ mix
+    void analyzeUpcomingTracks();
     /// Sets the tempo of the waiting deck, so that it is right from the start
     void prepareDjMixTempo(DeckAttributes* pToDeck);
     /// Brings the outgoing track slowly to the tempo of the upcoming mix
@@ -345,6 +354,8 @@ class AutoDJProcessor : public QObject {
     djmix::Plan m_djMixPlan;
     /// True while a DJ mix transition is running
     bool m_djMixActive;
+    /// The user wants the DJ mix to start with the next bar
+    bool m_djMixNow;
     /// The user has already started the incoming track, leave its levels alone
     bool m_djMixToDeckWasPlaying;
     /// The stopped deck that already has the tempo of the next DJ mix
@@ -357,6 +368,9 @@ class AutoDJProcessor : public QObject {
     double m_tempoReturnBegin;
     double m_tempoReturnEnd;
     double m_tempoReturnFromRate;
+    /// "Fade now" has been requested, but the beats are not known yet
+    QTimer m_fadeWhenAnalyzed;
+    QSet<TrackId> m_analyzedAhead;
 
     PlayerManagerInterface* m_pPlayerManager;
     std::vector<std::unique_ptr<DeckAttributes>> m_decks;

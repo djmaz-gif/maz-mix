@@ -427,7 +427,8 @@ class DjMixEngineTest : public BaseSignalPathTest {
             beats.append(FramePos(std::round(second * kSampleRate)));
         }
         ASSERT_TRUE(pTrack->trySetBeats(
-                mixxx::Beats::fromBeatPositions(kSampleRate, beats)));
+                mixxx::Beats::fromBeatPositions(
+                        kSampleRate, beats, QStringLiteral("bars=1"))));
         m_tracks.push_back(pTrack);
         m_pProcessor->getTableModel()->appendTrack(pTrack->getId());
     }
@@ -648,6 +649,49 @@ TEST_F(DjMixEngineTest, DistantTemposMeetHalfway) {
     ASSERT_TRUE(runUntil(
             [] { return control(m_sGroup2, "rate_ratio") == 1.0; }, 30));
     EXPECT_DOUBLE_EQ(1.0, control(m_sGroup1, "rate_ratio"));
+}
+
+TEST_F(DjMixEngineTest, SkippingTheBeginStillMixesOnTheBar) {
+    queueTrack("a", steadyBeats(120, 160));
+    queueTrack("b", steadyBeats(118, 160));
+    ASSERT_EQ(AutoDJProcessor::ADJ_OK, m_pProcessor->toggleAutoDJ(true));
+    runUntil([] { return false; }, 3);
+    // Beat 142.6, too late for the 32 beats of a full transition
+    ControlObject::set(ConfigKey(m_sGroup1, "playposition"), 142.6 / 159);
+    ASSERT_TRUE(runUntil([this] { return isFading(); }, 5));
+    const double beat = control(m_sGroup1, "playposition") * 159;
+    EXPECT_NEAR(0, std::remainder(beat, 4.0), 0.2);
+    ASSERT_TRUE(runUntil([this] { return !isFading(); }, 12));
+    const auto offsets = beatOffsets();
+    EXPECT_GE(offsets.size(), 6u);
+    for (const double offset : offsets) {
+        EXPECT_NEAR(0, offset, 0.010);
+    }
+}
+
+TEST_F(DjMixEngineTest, FadeNowWaitsForBeats) {
+    queueTrack("a", steadyBeats(120, 120));
+    queueTrack("b", steadyBeats(118, 160));
+    const auto pBeats = m_tracks[1]->getBeats();
+    // Like a track that only has a BPM in its file tags
+    m_tracks[1]->trySetBeats(mixxx::Beats::fromConstTempo(
+            kSampleRate, mixxx::audio::kStartFramePos, mixxx::Bpm(118)));
+    ASSERT_EQ(AutoDJProcessor::ADJ_OK, m_pProcessor->toggleAutoDJ(true));
+    runUntil([] { return false; }, 3);
+    m_pProcessor->fadeNow();
+    runUntil([] { return false; }, 5);
+    EXPECT_FALSE(isFading());
+
+    m_tracks[1]->trySetBeats(pBeats);
+    // Other results of the analysis must not delay it
+    ControlObject::set(ConfigKey(m_sGroup2, "intro_start_position"), 100.0);
+    ASSERT_TRUE(runUntil([this] { return isFading(); }, 5));
+    ASSERT_TRUE(runUntil([this] { return !isFading(); }, 60));
+    const auto offsets = beatOffsets();
+    EXPECT_GE(offsets.size(), 8u);
+    for (const double offset : offsets) {
+        EXPECT_NEAR(0, offset, 0.010);
+    }
 }
 
 TEST_F(DjMixEngineTest, UsesBeatsFoundAfterLoading) {

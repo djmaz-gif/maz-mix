@@ -53,6 +53,11 @@ class PlayerManagerInterface : public QObject {
 
     virtual int numberOfSamplers() const = 0;
 
+    // Analyze a track that will be loaded soon
+    virtual void analyzeTrack(TrackPointer pTrack) {
+        Q_UNUSED(pTrack);
+    }
+
   signals:
     // Emitted when the number of decks changes.
     void numberOfDecksChanged(int decks);
@@ -77,6 +82,10 @@ class PlayerManager : public PlayerManagerInterface {
 
     // Add a sampler to the PlayerManager
     void addSampler();
+
+    void analyzeTrack(TrackPointer pTrack) override {
+        slotAnalyzeTrack(pTrack);
+    }
 
     // Load samplers from samplers.xml file in config directory
     void loadSamplers();

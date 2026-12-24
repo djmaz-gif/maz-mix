@@ -135,6 +135,13 @@ défaut) et active l'Auto DJ. Pour chaque enchaînement, MaZ Mix :
 La durée est arrondie à 8, 16, 32 ou 64 temps, sauf si un break demande plus. Le
 bouton **Atténue** lance le mix à la prochaine mesure.
 
+Tant que l'IA n'a pas fini d'écouter un morceau, MaZ Mix connaît son BPM mais pas
+la place des temps. Il ne superpose donc pas les deux rythmes : **Atténue** attend
+la fin de l'écoute, puis lance le mix calé. Si le morceau se termine avant, le
+passage dure 2 secondes au plus. L'automix fait écouter à l'avance les 3 prochains
+morceaux de la liste. Quand tu avances un morceau au-delà du début du mix, le mix
+est recalculé pour partir sur la mesure suivante.
+
 ### L'IA qui compte les temps
 
 MaZ Mix analyse chaque morceau avec **Beat This!**, une IA libre de l'université

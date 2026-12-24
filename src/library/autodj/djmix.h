@@ -46,6 +46,9 @@ struct Bar {
 
 struct TrackInfo {
     mixxx::BeatsPointer pBeats;
+    /// The beats have been found in the music. Otherwise only the tempo is
+    /// known, e.g. from the file tags, but not where the beats are.
+    bool hasReliableBeats = true;
     mixxx::audio::SampleRate sampleRate;
     double rateRatio = 1.0;
     /// The tempo has already been changed for the upcoming transition.
@@ -136,6 +139,8 @@ std::vector<bool> findPhrases(const std::vector<Bar>& bars, int endBar);
 /// @param now start with the next bar instead of near the end of the track
 /// @param keepToPosition start the incoming track with the beat closest to its
 /// current position instead of its beginning
+///
+/// Never matches the beats of tracks without reliable beats, they would clash.
 Plan makePlan(const TrackInfo& from,
         const TrackInfo& to,
         double transitionSeconds,
