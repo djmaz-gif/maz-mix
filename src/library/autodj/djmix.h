@@ -45,6 +45,9 @@ struct Bar {
     double high = 0;
     /// Strength of kick and snare, 1.0 is typical for the track
     double drums = 1.0;
+    /// Loudest hit between the beats, in the first and second half of the bar.
+    /// 1.0 is a typical kick or snare of the track.
+    std::array<double, 2> offbeatHits = {};
 };
 
 struct TrackInfo {
@@ -153,6 +156,11 @@ std::optional<int> findDrop(const std::vector<Bar>& bars, int firstBar);
 /// The first bar with drums that go on, at or after firstBar. Returns nullopt
 /// if there are none.
 std::optional<int> findFirstDrums(const std::vector<Bar>& bars, int firstBar);
+
+/// The first bar of the part before firstDrums that can be played over the drums
+/// of another track. Single hits between the beats would clash with them. A
+/// fill right before the first drums is welcome.
+int findQuietIntro(const std::vector<Bar>& bars, int firstBar, int firstDrums);
 
 /// The bar after the last one with drums. Many tracks end with a melody only.
 std::optional<int> findDrumsEnd(const std::vector<Bar>& bars);

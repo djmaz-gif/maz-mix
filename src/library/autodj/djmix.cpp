@@ -25,13 +25,18 @@ constexpr int kMaxManualMixBeats = 16;
 constexpr int kMaxTailBeats = 16;
 constexpr int kCutBeats = 4;
 /// Length of a mix if the keys clash
-constexpr int kMaxClashingBeats = 16;
+constexpr int kMaxClashingBeats = 32;
+constexpr int kMaxClashingTailBeats = 8;
 /// At most this much of a beginning without drums is mixed
 constexpr int kMaxIntroBeats = 32;
+/// Shorter ones are left out, the track starts with its first kick then
+constexpr int kMinIntroBeats = 8;
 
 /// Drums weaker than this, compared to the typical bar, are only a fill, a
 /// hi-hat or somebody clapping.
 constexpr double kMinDrums = 0.6;
+/// A hit between the beats that would be heard as a wrong beat
+constexpr double kMaxOffbeatHit = 0.8;
 
 /// The longest break at the beginning of a track that is recognized
 constexpr int kMaxBreakBars = 32;
@@ -411,7 +416,26 @@ bool measureBars(const Track& track, std::vector<Bar>* pBars) {
         return true;
     }
     for (size_t i = 0; i < pBars->size(); ++i) {
-        (*pBars)[i].drums = 0.5 * std::min(kicks[i] / typicalKick, 1.5) +
+        Bar& bar = (*pBars)[i];
+        const double begin = bar.position.value() / sampleRate;
+        const double end = i + 1 < pBars->size()
+                ? (*pBars)[i + 1].position.value() / sampleRate
+                : begin;
+        constexpr int kSteps = 16;
+        for (int step = 0; step < kSteps && end > begin; ++step) {
+            if (step % (kSteps / kBeatsPerBar) == 0) {
+                continue;
+            }
+            const double position = begin + (end - begin) * step / kSteps;
+            double hit = bands.attack(position, &Bands::low) / typicalKick;
+            if (step % 2 == 1) {
+                // A hi-hat or shaker may play eighths
+                hit = std::max(hit, bands.attack(position, &Bands::high) / typicalSnare);
+            }
+            double& loudest = bar.offbeatHits[step * 2 / kSteps];
+            loudest = std::max(loudest, hit * kBeatsPerBar);
+        }
+        bar.drums = 0.5 * std::min(kicks[i] / typicalKick, 1.5) +
                 0.5 * std::min(snares[i] / typicalSnare, 1.5);
     }
     return true;
@@ -425,6 +449,19 @@ std::optional<int> findFirstDrums(const std::vector<Bar>& bars, int firstBar) {
         }
     }
     return std::nullopt;
+}
+
+int findQuietIntro(const std::vector<Bar>& bars, int firstBar, int firstDrums) {
+    int begin = firstDrums;
+    while (begin > firstBar) {
+        const Bar& bar = bars[begin - 1];
+        if (bar.offbeatHits[0] > kMaxOffbeatHit ||
+                (begin < firstDrums && bar.offbeatHits[1] > kMaxOffbeatHit)) {
+            break;
+        }
+        --begin;
+    }
+    return begin;
 }
 
 std::optional<int> findDrumsEnd(const std::vector<Bar>& bars) {
@@ -646,8 +683,21 @@ Plan makePlan(const TrackInfo& from,
         // The markers set by the user are more accurate than any guess
         toSwapBeat = toBeats.closestBeat(to.introEnd);
     } else {
-        const std::optional<int> drop = findDrop(to.bars, toFirstBar);
         const std::optional<int> drums = findFirstDrums(to.bars, toFirstBar);
+        if (drums && *drums > toFirstBar) {
+            const int intro = findQuietIntro(to.bars, toFirstBar, *drums);
+            const int introBeats = toBeats.closestBeat(to.bars[*drums].position) -
+                    toBeats.closestBeat(to.bars[intro].position);
+            if (plan.harmonic && introBeats >= kMinIntroBeats) {
+                maxLead = std::min(maxLead, introBeats);
+            } else if (!keepToPosition) {
+                // Voices or hits that would clash, begin with the first kick
+                toFirstBar = *drums;
+                toBeat = toBeats.closestBeat(to.bars[toFirstBar].position);
+                toSwapBeat = toBeat;
+            }
+        }
+        const std::optional<int> drop = findDrop(to.bars, toFirstBar);
         if (drums && *drums > toFirstBar) {
             // Only vocals or a melody at the beginning. They are heard with the
             // drums of the outgoing track, up to the first kick.
@@ -690,7 +740,7 @@ Plan makePlan(const TrackInfo& from,
             beats = std::min(beats, kMaxClashingBeats);
         }
         lead = beats / 2;
-        tail = plan.harmonic ? std::min(beats / 2, kMaxTailBeats) : kCutBeats;
+        tail = std::min(beats / 2, plan.harmonic ? kMaxTailBeats : kMaxClashingTailBeats);
         if (toSwapBeat > toBeat) {
             lead = std::min(toSwapBeat - toBeat, maxLead);
             if (lead * beatSeconds > toSeconds / 3) {

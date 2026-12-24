@@ -231,8 +231,26 @@ TEST(DjMixPlanTest, PlaysVocalIntroOverTheDrums) {
     to.key = ChromaticKey::F_SHARP_MAJOR;
     plan = djmix::makePlan(fromKey, to, 10, false, false);
     EXPECT_FALSE(plan.harmonic);
-    EXPECT_EQ(4, plan.leadBeats);
-    EXPECT_NEAR(80 - 4, beatOf(plan.toStart, 120), 0.01);
+    EXPECT_FALSE(plan.isBreak);
+    EXPECT_NEAR(80, beatOf(plan.toStart, 120), 0.01);
+    EXPECT_GE(plan.beats, 24);
+}
+
+TEST(DjMixPlanTest, LeavesOutIntroWithSingleHits) {
+    auto to = trackInfo(120, 200);
+    for (int bar = 0; bar < 8; ++bar) {
+        to.bars[bar].drums = 0.1;
+    }
+    // Only a fill leading to the first kick
+    to.bars[7].offbeatHits = {0, 1};
+    EXPECT_EQ(0, djmix::findQuietIntro(to.bars, 0, 8));
+    EXPECT_NEAR(0, beatOf(djmix::makePlan(trackInfo(120, 200), to, 10, false, false).toStart, 120), 0.01);
+
+    to.bars[7].offbeatHits = {1, 0};
+    EXPECT_EQ(8, djmix::findQuietIntro(to.bars, 0, 8));
+    const auto plan = djmix::makePlan(trackInfo(120, 200), to, 10, false, false);
+    EXPECT_NEAR(32, beatOf(plan.toStart, 120), 0.01);
+    EXPECT_EQ(32, plan.beats);
 }
 
 TEST(DjMixPlanTest, PrefersCloseTemposAndKeys) {
