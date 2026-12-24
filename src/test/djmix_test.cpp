@@ -237,8 +237,8 @@ TEST(DjMixPlanTest, PlaysVocalIntroOverTheDrums) {
 
 TEST(DjMixPlanTest, PrefersCloseTemposAndKeys) {
     using mixxx::Bpm;
-    const auto key = ChromaticKey::A_MINOR;
-    const auto cost = [key](double bpm, ChromaticKey toKey) {
+    constexpr auto key = ChromaticKey::A_MINOR;
+    const auto cost = [](double bpm, ChromaticKey toKey) {
         return djmix::matchCost(Bpm(120), key, Bpm(bpm), toKey);
     };
     EXPECT_NEAR(0, cost(120, key), 1e-9);
