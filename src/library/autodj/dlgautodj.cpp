@@ -17,6 +17,7 @@
 namespace {
 const char* kPreferenceGroupName = "[Auto DJ]";
 const char* kRepeatPlaylistPreference = "Requeue";
+const char* kSmartOrderPreference = "SmartOrder";
 } // anonymous namespace
 
 DlgAutoDJ::DlgAutoDJ(WLibrary* parent,
@@ -128,7 +129,10 @@ DlgAutoDJ::DlgAutoDJ(WLibrary* parent,
             "Cale le tempo et les temps, démarre sur une phrase, échange les basses\n"
             "au milieu du mix et utilise les stems si le morceau en a.\n"
             "La durée choisie est arrondie à 8, 16, 32 ou 64 temps.\n"
-            "Si les tempos sont trop éloignés, le morceau suivant est lancé d'un coup.\n"
+            "Sort du morceau avant que la batterie s'arrête, et amène le premier kick\n"
+            "du suivant pile au changement. Tient compte des clés.\n"
+            "Le pitch ne bouge jamais de plus de 4 %. Si les tempos sont trop\n"
+            "éloignés, le morceau suivant est lancé d'un coup.\n"
             "\n");
     QString fadeModeTooltip = djMixTooltip +
             tr(
@@ -212,6 +216,19 @@ DlgAutoDJ::DlgAutoDJ(WLibrary* parent,
             ConfigKey(kPreferenceGroupName, kRepeatPlaylistPreference));
     pushButtonRepeatPlaylist->setChecked(repeatPlaylist);
     slotRepeatPlaylistChanged(repeatPlaylist);
+
+    pushButtonSmartOrder->setText(QStringLiteral("Ordre DJ"));
+    pushButtonSmartOrder->setToolTip(QStringLiteral(
+            "Ordre DJ :\n"
+            "choisit dans la liste le morceau suivant qui va le mieux avec celui\n"
+            "en cours, d'après la clé et le BPM. Sans lui, la liste est jouée\n"
+            "dans l'ordre. Un morceau glissé tout en haut passe toujours en premier.\n"
+            "Seulement avec le mode « Mix DJ »."));
+    pushButtonSmartOrder->setChecked(m_pConfig->getValue(
+            ConfigKey(kPreferenceGroupName, kSmartOrderPreference), true));
+    connect(pushButtonSmartOrder, &QPushButton::clicked, this, [this](bool checked) {
+        m_pConfig->setValue(ConfigKey(kPreferenceGroupName, kSmartOrderPreference), checked);
+    });
 
     // Setup DlgAutoDJ UI based on the current AutoDJProcessor state. Keep in
     // mind that AutoDJ may already be active when DlgAutoDJ is created (due to

@@ -9,6 +9,7 @@
 #include "audio/frame.h"
 #include "audio/types.h"
 #include "control/controlproxy.h"
+#include "proto/keys.pb.h"
 #include "track/beats.h"
 #include "track/track_decl.h"
 
@@ -17,11 +18,11 @@
 namespace djmix {
 
 /// Highest tempo change that is applied to the incoming track alone. If this
-/// is not enough both tracks meet halfway, up to kMaxSharedTempoChange.
-constexpr double kMaxTempoChange = 0.06;
-constexpr double kMaxSharedTempoChange = 0.17;
-/// Used if there is no time left to change the tempo of the outgoing track.
-constexpr double kMaxHurriedTempoChange = 0.10;
+/// is not enough both tracks meet halfway, up to kMaxSharedTempoChange. No
+/// track is ever changed by more than kMaxTempoChange.
+constexpr double kMaxTempoChange = 0.04;
+constexpr double kMaxSharedTempoChange =
+        (1.0 + kMaxTempoChange) * (1.0 + kMaxTempoChange) - 1.0;
 /// Length of the tempo change of the outgoing track ahead of the transition
 constexpr int kTempoApproachBeats = 32;
 
@@ -30,7 +31,7 @@ enum class Style {
     /// a phrase.
     Beatmatched,
     /// The tempos are too far apart: the new track starts on a phrase while
-    /// the old one leaves within a few beats.
+    /// the old one is cut off on the same beat.
     Cut,
     /// At least one track has no beatgrid: plain fade.
     Fade,
@@ -42,6 +43,8 @@ struct Bar {
     double low = 0;
     double mid = 0;
     double high = 0;
+    /// Strength of kick and snare, 1.0 is typical for the track
+    double drums = 1.0;
 };
 
 struct TrackInfo {
@@ -49,6 +52,7 @@ struct TrackInfo {
     /// The beats have been found in the music. Otherwise only the tempo is
     /// known, e.g. from the file tags, but not where the beats are.
     bool hasReliableBeats = true;
+    mixxx::track::io::key::ChromaticKey key = mixxx::track::io::key::INVALID;
     mixxx::audio::SampleRate sampleRate;
     double rateRatio = 1.0;
     /// The tempo has already been changed for the upcoming transition.
@@ -79,6 +83,8 @@ struct Plan {
     /// The incoming track starts with a break (or only drums, or vocals), all
     /// instruments come in at the swap.
     bool isBreak = false;
+    /// Melodies and basses of both tracks may be heard at the same time
+    bool harmonic = true;
     mixxx::audio::FramePos fromBegin;
     mixxx::audio::FramePos fromSwap;
     mixxx::audio::FramePos fromEnd;
@@ -123,13 +129,37 @@ std::vector<Bar> findBars(const mixxx::Beats& beats,
         mixxx::audio::FramePos downbeat,
         mixxx::audio::FramePos trackEnd);
 
-/// Fills in the loudness of all bars. Does nothing if there is no complete
-/// waveform yet.
-void measureBars(const Track& track, std::vector<Bar>* pBars);
+/// Whether the keys are the same, or neighbors on the circle of fifths. Unknown
+/// keys are supposed to match.
+bool keysMatch(mixxx::track::io::key::ChromaticKey first,
+        mixxx::track::io::key::ChromaticKey second);
+
+/// How badly a track fits after another one, 0 is perfect. More than
+/// kMaxMatchCost means that the tempos are too far apart for a real mix.
+constexpr double kMaxMatchCost = 100;
+double matchCost(mixxx::Bpm fromBpm,
+        mixxx::track::io::key::ChromaticKey fromKey,
+        mixxx::Bpm toBpm,
+        mixxx::track::io::key::ChromaticKey toKey);
+
+/// Fills in the loudness and drums of all bars. Does nothing if there is no
+/// complete waveform yet, and returns false.
+bool measureBars(const Track& track, std::vector<Bar>* pBars);
 
 /// The bar where all instruments come in after a break at the beginning.
 /// Returns nullopt if the track starts without a break.
 std::optional<int> findDrop(const std::vector<Bar>& bars, int firstBar);
+
+/// The first bar with drums that go on, at or after firstBar. Returns nullopt
+/// if there are none.
+std::optional<int> findFirstDrums(const std::vector<Bar>& bars, int firstBar);
+
+/// The bar after the last one with drums. Many tracks end with a melody only.
+std::optional<int> findDrumsEnd(const std::vector<Bar>& bars);
+
+/// The first kick of a track that is on the first beat of a bar. Returns an
+/// invalid position if the track has not been analyzed or has no drums.
+mixxx::audio::FramePos findFirstKick(const Track& track);
 
 /// For each bar whether a new phrase of 4 bars starts there, judged by the
 /// changes of the arrangement in the bars up to endBar.

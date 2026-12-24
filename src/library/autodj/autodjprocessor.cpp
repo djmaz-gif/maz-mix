@@ -11,6 +11,7 @@
 #include "mixer/playermanager.h"
 #include "moc_autodjprocessor.cpp"
 #include "preferences/beatdetectionsettings.h"
+#include "track/keyutils.h"
 #include "track/track.h"
 #include "util/logger.h"
 #include "util/math.h"
@@ -27,6 +28,9 @@ constexpr double kKeepPosition = -1.0;
 constexpr double kTempoReturnSeconds = 20.0;
 // How many tracks of the queue are analyzed ahead of time for the DJ mix
 constexpr int kAnalyzeAheadTracks = 3;
+// The next track is chosen among this many tracks of the queue
+constexpr int kMaxMatchedTracks = 200;
+constexpr double kMatchCostPerRow = 0.1;
 // A DJ mix that would start later than this needs a new plan
 constexpr double kMaxLateSeconds = 0.1;
 // "Fade now" doesn't wait longer than this for the beats
@@ -188,6 +192,8 @@ AutoDJProcessor::AutoDJProcessor(
           m_crossfaderStartCenter(false),
           m_djMixActive(false),
           m_djMixNow(false),
+          m_movingBestMatch(false),
+          m_removingFirstTrack(false),
           m_djMixToDeckWasPlaying(false),
           m_pPreparedDeck(nullptr),
           m_pTempoApproachDeck(nullptr),
@@ -545,6 +551,11 @@ AutoDJProcessor::AutoDJError AutoDJProcessor::toggleAutoDJ(bool enable) {
             }
         }
 
+        if (leftDeckPlaying) {
+            moveBestMatchToTopOfQueue(*pRightDeck);
+        } else if (rightDeckPlaying) {
+            moveBestMatchToTopOfQueue(*pLeftDeck);
+        }
         TrackPointer nextTrack = getNextTrackFromQueue();
         if (!nextTrack) {
             qDebug() << "Queue is empty now, disable Auto DJ";
@@ -713,6 +724,7 @@ AutoDJProcessor::AutoDJError AutoDJProcessor::toggleAutoDJ(bool enable) {
         m_fadeWhenAnalyzed.stop();
         m_djMixNow = false;
         m_analyzedAhead.clear();
+        m_upcomingTracks.clear();
         disconnect(&m_coCrossfader,
                 &ControlProxy::valueChanged,
                 this,
@@ -1145,7 +1157,77 @@ TrackPointer AutoDJProcessor::getNextTrackFromQueue() {
     }
 }
 
-bool AutoDJProcessor::loadNextTrackFromQueue(const DeckAttributes& deck, bool play) {
+int AutoDJProcessor::findBestMatchInQueue(
+        const Match& previous, const QSet<int>& excludedRows) const {
+    int bestRow = -1;
+    double bestCost = 0;
+    const int count = std::min(kMaxMatchedTracks, m_pAutoDJTableModel->rowCount());
+    for (int row = 0; row < count; ++row) {
+        if (excludedRows.contains(row)) {
+            continue;
+        }
+        const Match next = matchInQueue(row);
+        const double cost = djmix::matchCost(previous.bpm, previous.key, next.bpm, next.key) +
+                // The order of the user counts if tracks fit equally well
+                kMatchCostPerRow * row;
+        if (bestRow < 0 || cost < bestCost) {
+            bestRow = row;
+            bestCost = cost;
+        }
+    }
+    return bestRow;
+}
+
+AutoDJProcessor::Match AutoDJProcessor::matchInQueue(int row) const {
+    // Qt::DisplayRole would return texts for the current locale
+    const auto value = [this, row](ColumnCache::Column column) {
+        return m_pAutoDJTableModel
+                ->index(row, m_pAutoDJTableModel->fieldIndex(column))
+                .data(Qt::EditRole);
+    };
+    Match match;
+    match.bpm = mixxx::Bpm(value(ColumnCache::COLUMN_LIBRARYTABLE_BPM).toDouble());
+    match.key = KeyUtils::keyFromNumericValue(
+            value(ColumnCache::COLUMN_LIBRARYTABLE_KEY_ID).toInt());
+    return match;
+}
+
+bool AutoDJProcessor::isSmartOrderEnabled() const {
+    return m_transitionMode == TransitionMode::DjMix &&
+            m_pConfig->getValue(
+                    ConfigKey(kPreferenceGroup, QStringLiteral("SmartOrder")), true);
+}
+
+void AutoDJProcessor::moveBestMatchToTopOfQueue(const DeckAttributes& deck) {
+    if (!isSmartOrderEnabled()) {
+        return;
+    }
+    if (m_firstTrackOfUser.isValid() &&
+            m_pAutoDJTableModel->getTrackId(m_pAutoDJTableModel->index(0, 0)) ==
+                    m_firstTrackOfUser) {
+        return;
+    }
+    const DeckAttributes* pOtherDeck = getOtherDeck(&deck);
+    const TrackPointer pPrevious = pOtherDeck ? pOtherDeck->getLoadedTrack() : TrackPointer();
+    if (!pPrevious || !pOtherDeck->isPlaying()) {
+        return;
+    }
+    const int row = findBestMatchInQueue(
+            Match{mixxx::Bpm(pPrevious->getBpm()), pPrevious->getKey()}, {});
+    if (row <= 0) {
+        return;
+    }
+    m_movingBestMatch = true;
+    m_pAutoDJTableModel->moveTrack(m_pAutoDJTableModel->index(row, 0),
+            m_pAutoDJTableModel->index(0, 0));
+    m_movingBestMatch = false;
+}
+
+bool AutoDJProcessor::loadNextTrackFromQueue(
+        const DeckAttributes& deck, bool play) {
+    if (!play) {
+        moveBestMatchToTopOfQueue(deck);
+    }
     TrackPointer nextTrack = getNextTrackFromQueue();
 
     // We ran out of tracks in the queue.
@@ -1194,7 +1276,9 @@ bool AutoDJProcessor::removeTrackFromTopOfQueue(TrackPointer pTrack) {
     }
 
     // Remove the top track.
+    m_removingFirstTrack = true;
     m_pAutoDJTableModel->removeTrack(m_pAutoDJTableModel->index(0, 0));
+    m_removingFirstTrack = false;
 
     // Re-queue if configured.
     if (m_pConfig->getValueString(ConfigKey(kPreferenceGroup, QStringLiteral("Requeue"))).toInt()) {
@@ -1821,6 +1905,9 @@ djmix::TrackInfo AutoDJProcessor::djMixTrackInfo(DeckAttributes* pDeck) const {
             info.end = outroEnd;
         }
     }
+    if (pTrack) {
+        info.key = pTrack->getKey();
+    }
     info.hasReliableBeats = !pTrack || hasReliableBeats(*pTrack);
     if (info.pBeats) {
         info.bars = djmix::findBars(*info.pBeats,
@@ -1861,16 +1948,49 @@ void AutoDJProcessor::analyzeUpcomingTracks() {
         return;
     }
     const int count = std::min(kAnalyzeAheadTracks, m_pAutoDJTableModel->rowCount());
-    for (int row = 0; row < count; ++row) {
+    const DeckAttributes* pFromDeck = getFromDeck();
+    const DeckAttributes* pToDeck = pFromDeck ? getOtherDeck(pFromDeck) : nullptr;
+    const TrackPointer pLast = pToDeck ? pToDeck->getLoadedTrack() : TrackPointer();
+    const bool smartOrder = pLast && isSmartOrderEnabled();
+    Match previous;
+    QSet<int> rows;
+    std::vector<TrackPointer> upcomingTracks;
+    if (smartOrder) {
+        previous = {mixxx::Bpm(pLast->getBpm()), pLast->getKey()};
+        if (m_pAutoDJTableModel->getTrackId(m_pAutoDJTableModel->index(0, 0)) ==
+                pLast->getId()) {
+            // Still in the queue until the mix starts
+            rows.insert(0);
+        }
+    }
+    for (int i = 0; i < count; ++i) {
+        const bool isFirstOfUser = i == 0 && m_firstTrackOfUser.isValid() &&
+                m_pAutoDJTableModel->getTrackId(m_pAutoDJTableModel->index(0, 0)) ==
+                        m_firstTrackOfUser;
+        const int row = smartOrder && !isFirstOfUser
+                ? findBestMatchInQueue(previous, rows)
+                : i;
+        if (row < 0) {
+            break;
+        }
+        rows.insert(row);
+        if (smartOrder) {
+            previous = matchInQueue(row);
+        }
         const TrackPointer pTrack =
                 m_pAutoDJTableModel->getTrack(m_pAutoDJTableModel->index(row, 0));
-        if (!pTrack || hasReliableBeats(*pTrack) ||
+        if (!pTrack) {
+            continue;
+        }
+        upcomingTracks.push_back(pTrack);
+        if ((hasReliableBeats(*pTrack) && pTrack->getWaveform()) ||
                 m_analyzedAhead.contains(pTrack->getId())) {
             continue;
         }
         m_analyzedAhead.insert(pTrack->getId());
         m_pPlayerManager->analyzeTrack(pTrack);
     }
+    m_upcomingTracks = std::move(upcomingTracks);
 }
 
 void AutoDJProcessor::calculateDjMix(DeckAttributes* pFromDeck,
@@ -2356,6 +2476,14 @@ void AutoDJProcessor::playerOrientationChanged(DeckAttributes* pAttributes) {
 void AutoDJProcessor::playlistFirstTrackChanged() {
     if (kLogger.debugEnabled()) {
         kLogger.debug() << "playlistFirstTrackChanged";
+    }
+    if (m_movingBestMatch) {
+        return;
+    }
+    if (!m_removingFirstTrack) {
+        // The user has moved a track to the top, always respect that
+        m_firstTrackOfUser = m_pAutoDJTableModel->getTrackId(
+                m_pAutoDJTableModel->index(0, 0));
     }
     if (m_eState != ADJ_DISABLED) {
         DeckAttributes* pLeftDeck = getLeftDeck();

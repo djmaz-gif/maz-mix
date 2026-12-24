@@ -62,6 +62,12 @@ class AnalyzerMazBeats : public AnalyzerBeatsPlugin {
     std::vector<float> m_envelope;
     double m_envelopeSum = 0;
     int m_envelopeCount = 0;
+    /// Level of the kick and the bass, one value per kEnvelopeStep samples
+    std::vector<float> m_bass;
+    double m_bassSum = 0;
+    /// State of the low-pass filter
+    double m_bassLow1 = 0;
+    double m_bassLow2 = 0;
 
     /// Seconds
     std::vector<double> m_beats;
@@ -80,10 +86,12 @@ struct TrackedBeats {
 
 /// @param beatLogits, downbeatLogits BeatThis::kFps values per second
 /// @param envelope log energies
-/// @param envelopeStep seconds per value of envelope
+/// @param bass level of the lowest frequencies, may be empty
+/// @param envelopeStep seconds per value of envelope and bass
 TrackedBeats trackBeats(const std::vector<float>& beatLogits,
         const std::vector<float>& downbeatLogits,
         const std::vector<float>& envelope,
+        const std::vector<float>& bass,
         double envelopeStep);
 
 } // namespace mixxx

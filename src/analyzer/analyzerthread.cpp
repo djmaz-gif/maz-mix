@@ -9,6 +9,7 @@
 #include "analyzer/analyzersilence.h"
 #include "analyzer/analyzerwaveform.h"
 #include "analyzer/constants.h"
+#include "library/autodj/djmix.h"
 #include "library/dao/analysisdao.h"
 #include "moc_analyzerthread.cpp"
 #include "sources/audiosourcestereoproxy.h"
@@ -33,6 +34,23 @@ mixxx::Logger kLogger("AnalyzerThread");
 // results in ~17 progress updates per second which is sufficient for
 // continuous feedback.
 const mixxx::Duration kBusyProgressInhibitDuration = mixxx::Duration::fromMillis(60);
+
+/// DJs start a track with its first kick. Only moves the main cue if it still
+/// has the default position at the first sound.
+void placeCueOnFirstKick(const AnalyzerTrack& analyzerTrack) {
+    const TrackPointer pTrack = analyzerTrack.getTrack();
+    const mixxx::audio::FramePos cue = pTrack->getMainCuePosition();
+    if (cue.isValid() && cue != mixxx::audio::kStartFramePos) {
+        const CuePointer pFirstSound = pTrack->findCueByType(mixxx::CueType::N60dBSound);
+        if (!pFirstSound || std::abs(pFirstSound->getPosition() - cue) > 1) {
+            return;
+        }
+    }
+    const mixxx::audio::FramePos kick = djmix::findFirstKick(*pTrack);
+    if (kick.isValid()) {
+        pTrack->setMainCuePosition(kick);
+    }
+}
 
 void deleteAnalyzerThread(AnalyzerThread* plainPtr) {
     if (plainPtr) {
@@ -172,6 +190,7 @@ void AnalyzerThread::doRun() {
                 for (auto&& analyzer : m_analyzers) {
                     analyzer.finish(*m_currentTrack);
                 }
+                placeCueOnFirstKick(*m_currentTrack);
                 emitDoneProgress(kAnalyzerProgressDone);
             } else {
                 for (auto&& analyzer : m_analyzers) {
@@ -181,6 +200,8 @@ void AnalyzerThread::doRun() {
             }
         } else {
             kLogger.debug() << "Skipping track analysis because no analyzer initialized.";
+            // Analyzed by a previous version
+            placeCueOnFirstKick(*m_currentTrack);
             emitDoneProgress(kAnalyzerProgressDone);
         }
     }

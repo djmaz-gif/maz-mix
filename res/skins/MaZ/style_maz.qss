@@ -1430,6 +1430,7 @@ WPushButton#VinylStatus[displayValue="3"], /* needle skip detected (pink bg) */
 #SkinSettingsToggle[displayValue="1"],
 QPushButton#pushButtonAutoDJ:checked,
 QPushButton#pushButtonRepeatPlaylist:checked,
+QPushButton#pushButtonSmartOrder:checked,
 QPushButton#pushButtonAnalyze:checked,
 QPushButton#pushButtonRecording:checked {
   color: #000;
@@ -1519,6 +1520,7 @@ WEffectSelector:!editable,
   #LibraryFeatureControls QPushButton:pressed
   QPushButton#pushButtonAutoDJ:checked,
   QPushButton#pushButtonRepeatPlaylist:checked,
+  QPushButton#pushButtonSmartOrder:checked,
   QPushButton#pushButtonAnalyze:checked,
   QPushButton#pushButtonRecording:checked,
   WEffectSelector:!editable:on,
@@ -1859,7 +1861,8 @@ WPushButton#VinylStatus[displayValue="3"] { /* needle skip detected */
 #VinylCueButton[displayValue="2"],
 #PflButton[value="1"],
 #FxParameterButton[displayValue="1"],
-QPushButton#pushButtonRepeatPlaylist:checked {
+QPushButton#pushButtonRepeatPlaylist:checked,
+QPushButton#pushButtonSmartOrder:checked {
   background-color: #4b5c85;
 }
 

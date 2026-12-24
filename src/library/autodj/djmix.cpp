@@ -5,6 +5,7 @@
 #include <cmath>
 #include <vector>
 
+#include "track/keyutils.h"
 #include "track/track.h"
 #include "util/math.h"
 #include "waveform/waveform.h"
@@ -14,6 +15,7 @@ namespace djmix {
 namespace {
 
 using mixxx::audio::FramePos;
+using mixxx::track::io::key::ChromaticKey;
 
 constexpr int kBeatsPerBar = 4;
 constexpr int kBarsPerPhrase = 4;
@@ -22,6 +24,14 @@ constexpr int kMaxMixBeats = 64;
 constexpr int kMaxManualMixBeats = 16;
 constexpr int kMaxTailBeats = 16;
 constexpr int kCutBeats = 4;
+/// Length of a mix if the keys clash
+constexpr int kMaxClashingBeats = 16;
+/// At most this much of a beginning without drums is mixed
+constexpr int kMaxIntroBeats = 32;
+
+/// Drums weaker than this, compared to the typical bar, are only a fill, a
+/// hi-hat or somebody clapping.
+constexpr double kMinDrums = 0.6;
 
 /// The longest break at the beginning of a track that is recognized
 constexpr int kMaxBreakBars = 32;
@@ -147,6 +157,65 @@ double loudness(const Bar& bar) {
     return 0.5 * limited(bar.low) + 0.25 * limited(bar.mid) + 0.25 * limited(bar.high);
 }
 
+bool hasDrums(const std::vector<Bar>& bars, int bar) {
+    return bar >= 0 && bar < static_cast<int>(bars.size()) &&
+            bars[bar].drums >= kMinDrums;
+}
+
+/// Highest value of a band between two positions in seconds
+class Bands {
+  public:
+    Bands(const Waveform& waveform, double sampleRate)
+            : m_waveform(waveform),
+              // The waveform has two channels
+              m_valuesPerSecond(sampleRate / waveform.getAudioVisualRatio()) {
+    }
+
+    int index(double second) const {
+        return std::clamp(static_cast<int>(std::round(second * m_valuesPerSecond)),
+                0,
+                m_waveform.getDataSize() / 2 - 1);
+    }
+
+    double second(int index) const {
+        return index / m_valuesPerSecond;
+    }
+
+    int low(int index) const {
+        return std::max(m_waveform.getLow(2 * index), m_waveform.getLow(2 * index + 1));
+    }
+
+    int high(int index) const {
+        return std::max(m_waveform.getHigh(2 * index), m_waveform.getHigh(2 * index + 1));
+    }
+
+    /// How much louder a band gets around a beat
+    template<typename Band>
+    double attack(double beat, Band band) const {
+        double before = 0;
+        const int begin = index(beat - 0.10);
+        const int end = index(beat - 0.03);
+        for (int i = begin; i <= end; ++i) {
+            before += static_cast<double>((this->*band)(i)) / (end - begin + 1);
+        }
+        double after = 0;
+        for (int i = index(beat - 0.02); i <= index(beat + 0.07); ++i) {
+            after = std::max(after, static_cast<double>((this->*band)(i)));
+        }
+        return std::max(0.0, after - before);
+    }
+
+  private:
+    const Waveform& m_waveform;
+    const double m_valuesPerSecond;
+};
+
+double medianOf(std::vector<double> values) {
+    const auto middle = values.begin() + values.size() / 2;
+    std::nth_element(values.begin(), middle, values.end());
+    return *middle;
+}
+
 /// The first bar at or after the position, allowing it to be a bit late
 int nextBar(const std::vector<Bar>& bars, FramePos position, double tolerance) {
     const auto it = std::find_if(bars.begin(), bars.end(), [&](const Bar& bar) {
@@ -174,7 +243,7 @@ std::optional<TempoMatch> matchTempo(mixxx::Bpm fromBpm,
     }
     const double amount = std::exp(std::abs(std::log(best))) - 1.0;
     TempoMatch match;
-    if (amount <= (canChangeOutgoing ? kMaxTempoChange : kMaxHurriedTempoChange)) {
+    if (amount <= kMaxTempoChange) {
         match.toRateRatio = toRateRatio * best;
         return match;
     }
@@ -184,6 +253,43 @@ std::optional<TempoMatch> matchTempo(mixxx::Bpm fromBpm,
         return match;
     }
     return std::nullopt;
+}
+
+bool keysMatch(ChromaticKey first, ChromaticKey second) {
+    return first == mixxx::track::io::key::INVALID ||
+            second == mixxx::track::io::key::INVALID ||
+            KeyUtils::getCompatibleKeys(first).contains(second);
+}
+
+double matchCost(mixxx::Bpm fromBpm,
+        ChromaticKey fromKey,
+        mixxx::Bpm toBpm,
+        ChromaticKey toKey) {
+    double cost = 0;
+    if (fromBpm.isValid() && toBpm.isValid()) {
+        double change = kMaxMatchCost;
+        for (const double factor : {1.0, 0.5, 2.0}) {
+            change = std::min(change,
+                    std::abs(std::log(fromBpm.value() * factor / toBpm.value())));
+        }
+        const double percent = (std::exp(change) - 1) * 100;
+        // Up to this much is hardly noticed
+        cost += 0.5 * std::min(percent, 100 * kMaxTempoChange / 2);
+        cost += 2 * std::max(0.0, percent - 100 * kMaxTempoChange / 2);
+        if (percent > 100 * kMaxSharedTempoChange) {
+            cost += kMaxMatchCost;
+        }
+    } else {
+        cost += kMaxMatchCost / 2;
+    }
+    if (fromKey == mixxx::track::io::key::INVALID || toKey == mixxx::track::io::key::INVALID) {
+        cost += 3;
+    } else if (!keysMatch(fromKey, toKey)) {
+        cost += 6;
+    } else if (fromKey != toKey) {
+        cost += 1;
+    }
+    return cost;
 }
 
 std::vector<Bar> findBars(
@@ -227,15 +333,15 @@ std::vector<Bar> findBars(
     return bars;
 }
 
-void measureBars(const Track& track, std::vector<Bar>* pBars) {
+bool measureBars(const Track& track, std::vector<Bar>* pBars) {
     const ConstWaveformPointer pWaveform = track.getWaveform();
     if (!pWaveform || pBars->empty()) {
-        return;
+        return false;
     }
     const int dataSize = pWaveform->getDataSize();
     if (dataSize <= 0 || pWaveform->getCompletion() < dataSize ||
             pWaveform->getAudioVisualRatio() <= 0) {
-        return;
+        return false;
     }
     const auto index = [&](FramePos position) {
         return std::clamp(static_cast<int>(position.value() /
@@ -273,6 +379,108 @@ void measureBars(const Track& track, std::vector<Bar>* pBars) {
             bar.*pBand -= *median;
         }
     }
+
+    const double sampleRate = track.getSampleRate().toDouble();
+    if (sampleRate <= 0) {
+        return true;
+    }
+    const Bands bands(*pWaveform, sampleRate);
+    std::vector<double> kicks;
+    std::vector<double> snares;
+    for (size_t i = 0; i < pBars->size(); ++i) {
+        const double begin = (*pBars)[i].position.value() / sampleRate;
+        double length = 0;
+        if (i + 1 < pBars->size()) {
+            length = (*pBars)[i + 1].position.value() / sampleRate - begin;
+        } else if (i > 0) {
+            length = begin - (*pBars)[i - 1].position.value() / sampleRate;
+        }
+        double kick = 0;
+        double snare = 0;
+        for (int beat = 0; beat < kBeatsPerBar; ++beat) {
+            const double position = begin + length * beat / kBeatsPerBar;
+            kick += bands.attack(position, &Bands::low);
+            snare += bands.attack(position, &Bands::high);
+        }
+        kicks.push_back(kick);
+        snares.push_back(snare);
+    }
+    const double typicalKick = medianOf(kicks);
+    const double typicalSnare = medianOf(snares);
+    if (typicalKick <= 0 || typicalSnare <= 0) {
+        return true;
+    }
+    for (size_t i = 0; i < pBars->size(); ++i) {
+        (*pBars)[i].drums = 0.5 * std::min(kicks[i] / typicalKick, 1.5) +
+                0.5 * std::min(snares[i] / typicalSnare, 1.5);
+    }
+    return true;
+}
+
+std::optional<int> findFirstDrums(const std::vector<Bar>& bars, int firstBar) {
+    for (int bar = firstBar; bar + 3 < static_cast<int>(bars.size()); ++bar) {
+        if (hasDrums(bars, bar) && hasDrums(bars, bar + 1) &&
+                (hasDrums(bars, bar + 2) || hasDrums(bars, bar + 3))) {
+            return bar;
+        }
+    }
+    return std::nullopt;
+}
+
+std::optional<int> findDrumsEnd(const std::vector<Bar>& bars) {
+    for (int bar = static_cast<int>(bars.size()) - 1; bar >= 3; --bar) {
+        if (hasDrums(bars, bar) && hasDrums(bars, bar - 1) &&
+                (hasDrums(bars, bar - 2) || hasDrums(bars, bar - 3))) {
+            return bar + 1;
+        }
+    }
+    return std::nullopt;
+}
+
+FramePos findFirstKick(const Track& track) {
+    const mixxx::BeatsPointer pBeats = track.getBeats();
+    const ConstWaveformPointer pWaveform = track.getWaveform();
+    const double sampleRate = track.getSampleRate().toDouble();
+    if (!pBeats || !pBeats->hasBars() || !pWaveform || sampleRate <= 0) {
+        return {};
+    }
+    std::vector<Bar> bars = findBars(*pBeats,
+            mixxx::audio::kStartFramePos,
+            FramePos(track.getDuration() * sampleRate));
+    if (!measureBars(track, &bars)) {
+        return {};
+    }
+    const std::optional<int> bar = findFirstDrums(bars, 0);
+    if (!bar) {
+        return {};
+    }
+    // The cue must be right before the kick, not somewhere in its attack
+    const Bands bands(*pWaveform, sampleRate);
+    const double beat = bars[*bar].position.value() / sampleRate;
+    const int begin = bands.index(beat - 0.04);
+    const int end = bands.index(beat + 0.05);
+    int peak = begin;
+    for (int i = begin; i <= end; ++i) {
+        if (bands.low(i) > bands.low(peak)) {
+            peak = i;
+        }
+    }
+    int start = peak;
+    int lowest = bands.low(peak);
+    for (int i = begin; i <= peak; ++i) {
+        lowest = std::min(lowest, bands.low(i));
+    }
+    const double threshold = lowest + 0.3 * (bands.low(peak) - lowest);
+    while (start > begin && bands.low(start - 1) > threshold) {
+        --start;
+    }
+    if (start == begin) {
+        // No clear attack
+        return bars[*bar].position;
+    }
+    constexpr double kAheadSeconds = 0.004;
+    return FramePos(std::max(0.0, (bands.second(start) - kAheadSeconds) * sampleRate))
+            .toLowerFrameBoundary();
 }
 
 std::optional<int> findDrop(const std::vector<Bar>& bars, int firstBar) {
@@ -371,14 +579,26 @@ Plan makePlan(const TrackInfo& from,
     int lastBeat = fromBeats.previousBeat(from.end);
     if (!from.outroStart.isValid()) {
         const int barCount = static_cast<int>(from.bars.size());
+        const auto endBeforeBar = [&](int bar) {
+            const int beat = fromBeats.closestBeat(from.bars[bar].position);
+            // Too late if there is no time left for a mix before it
+            if (beat - firstBeat >= kMinMixBeats + kBeatsPerBar) {
+                lastBeat = std::min(lastBeat, beat);
+            }
+        };
         for (int bar = barCount - 1; bar >= barCount * 2 / 3; --bar) {
             if (loudness(from.bars[bar]) >= kFadedDecibels) {
                 if (bar + 1 < barCount) {
-                    lastBeat = std::min(lastBeat,
-                            fromBeats.closestBeat(from.bars[bar + 1].position));
+                    endBeforeBar(bar + 1);
                 }
                 break;
             }
+        }
+        // Leave before the drums do. The part after them is only a melody that
+        // nobody can dance to.
+        const std::optional<int> drumsEnd = findDrumsEnd(from.bars);
+        if (drumsEnd && *drumsEnd < barCount && *drumsEnd >= barCount / 3) {
+            endBeforeBar(*drumsEnd);
         }
     }
 
@@ -419,13 +639,33 @@ Plan makePlan(const TrackInfo& from,
 
     // The incoming track takes over when all of its instruments are there
     Plan plan;
+    plan.harmonic = keysMatch(from.key, to.key);
     int toSwapBeat = toBeat; // unknown
+    int maxLead = now ? kMaxManualMixBeats : kMaxMixBeats;
     if (to.introEnd.isValid() && to.introEnd > toBeats.position(toBeat)) {
         // The markers set by the user are more accurate than any guess
         toSwapBeat = toBeats.closestBeat(to.introEnd);
-    } else if (const auto drop = findDrop(to.bars, toFirstBar)) {
-        toSwapBeat = toBeats.closestBeat(to.bars[*drop].position);
-        plan.isBreak = true;
+    } else {
+        const std::optional<int> drop = findDrop(to.bars, toFirstBar);
+        const std::optional<int> drums = findFirstDrums(to.bars, toFirstBar);
+        if (drums && *drums > toFirstBar) {
+            // Only vocals or a melody at the beginning. They are heard with the
+            // drums of the outgoing track, up to the first kick.
+            toSwapBeat = toBeats.closestBeat(to.bars[*drums].position);
+            plan.isBreak = true;
+            maxLead = std::min(maxLead, plan.harmonic ? kMaxIntroBeats : kBeatsPerBar);
+        }
+        if (drop && (!drums || *drop > *drums)) {
+            // The bass comes even later
+            const int dropBeat = toBeats.closestBeat(to.bars[*drop].position);
+            if (!plan.isBreak || dropBeat - toSwapBeat <= kMaxIntroBeats) {
+                if (plan.isBreak) {
+                    maxLead += dropBeat - toSwapBeat;
+                }
+                toSwapBeat = dropBeat;
+                plan.isBreak = true;
+            }
+        }
     }
     if (toSwapBeat <= toBeat) {
         toSwapBeat = toBeat;
@@ -446,10 +686,13 @@ Plan makePlan(const TrackInfo& from,
         while (beats > kMinMixBeats && beats * beatSeconds > toSeconds / 3) {
             beats /= 2;
         }
+        if (!plan.harmonic) {
+            beats = std::min(beats, kMaxClashingBeats);
+        }
         lead = beats / 2;
-        tail = std::min(beats / 2, kMaxTailBeats);
+        tail = plan.harmonic ? std::min(beats / 2, kMaxTailBeats) : kCutBeats;
         if (toSwapBeat > toBeat) {
-            lead = std::min(toSwapBeat - toBeat, now ? kMaxManualMixBeats : kMaxMixBeats);
+            lead = std::min(toSwapBeat - toBeat, maxLead);
             if (lead * beatSeconds > toSeconds / 3) {
                 lead = beats / 2;
             }
@@ -559,7 +802,9 @@ Levels incomingLevels(const Plan& plan, double progress, bool hasStems) {
             if (plan.isBreak) {
                 levels.mid = 0.8 + 0.2 * swap;
             } else {
-                levels.mid = 0.5 + 0.5 * ramp(beat, -0.5 * lead, 0.0);
+                levels.mid = plan.harmonic
+                        ? 0.5 + 0.5 * ramp(beat, -0.5 * lead, 0.0)
+                        : 0.2 + 0.8 * swap;
                 levels.high = 0.6 + 0.4 * ramp(beat, -0.7 * lead, 0.0);
             }
         }
@@ -592,12 +837,14 @@ Levels outgoingLevels(const Plan& plan, double progress, bool hasStems) {
             levels.stems[kStemMelody] = 1.0 - ramp(beat, 0.0, 0.9 * tail);
         } else {
             levels.low = 1.0 - swap;
-            levels.mid = 1.0 - 0.7 * ramp(beat, 0.0, 0.5 * tail);
+            levels.mid = plan.harmonic ? 1.0 - 0.7 * ramp(beat, 0.0, 0.5 * tail)
+                                       : 1.0 - 0.9 * swap;
             levels.high = 1.0 - 0.6 * ramp(beat, 0.0, 0.7 * tail);
         }
     } break;
     case Style::Cut:
-        levels.volume = 1.0 - ramp(progress, 0.0, 1.0);
+        // Beats with different tempos must not be heard together
+        levels.volume = 1.0 - ramp(progress, 0.0, 1.0 / kCutBeats);
         if (hasStems) {
             levels.stems[kStemBass] = 0.0;
         } else {

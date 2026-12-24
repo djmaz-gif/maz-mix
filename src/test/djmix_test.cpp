@@ -5,6 +5,7 @@
 #include <QCoreApplication>
 #include <QDataStream>
 #include <QFile>
+#include <QSqlQuery>
 #include <QTemporaryDir>
 #include <QThread>
 #include <algorithm>
@@ -17,6 +18,7 @@
 #include "control/controlpotmeter.h"
 #include "database/mixxxdb.h"
 #include "library/autodj/autodjprocessor.h"
+#include "library/basetrackcache.h"
 #include "library/coverartcache.h"
 #include "library/dao/trackschema.h"
 #include "library/library_prefs.h"
@@ -32,6 +34,7 @@
 namespace {
 
 using mixxx::audio::FramePos;
+using mixxx::track::io::key::ChromaticKey;
 
 constexpr mixxx::audio::SampleRate kSampleRate(44100);
 
@@ -71,21 +74,23 @@ TEST(DjMixPlanTest, MatchesTempoUpToLimit) {
     const auto match = [](double from, double to, bool canChangeOutgoing = true) {
         return djmix::matchTempo(Bpm(from), Bpm(to), 1.0, canChangeOutgoing);
     };
-    ASSERT_TRUE(match(126, 120));
-    EXPECT_NEAR(1.05, match(126, 120)->toRateRatio, 1e-9);
-    EXPECT_DOUBLE_EQ(1.0, match(126, 120)->fromFactor);
+    ASSERT_TRUE(match(123.6, 120));
+    EXPECT_NEAR(1.03, match(123.6, 120)->toRateRatio, 1e-9);
+    EXPECT_DOUBLE_EQ(1.0, match(123.6, 120)->fromFactor);
     // Half and double tempo
     EXPECT_NEAR(1.0, match(140, 70)->toRateRatio, 1e-9);
     EXPECT_NEAR(1.0, match(70, 140)->toRateRatio, 1e-9);
     // Both tracks meet halfway
-    for (const auto& [from, to] : {std::pair(114.0, 131.0), std::pair(110.0, 100.0)}) {
+    for (const auto& [from, to] : {std::pair(114.0, 123.0), std::pair(107.0, 100.0)}) {
         const auto shared = match(from, to);
         ASSERT_TRUE(shared);
         EXPECT_NEAR(from * shared->fromFactor, to * shared->toRateRatio, 1e-6);
         EXPECT_NEAR(1.0, shared->fromFactor * shared->toRateRatio, 1e-6);
-        EXPECT_LT(std::abs(shared->toRateRatio - 1), 0.085);
+        EXPECT_LE(std::abs(shared->toRateRatio - 1), djmix::kMaxTempoChange);
+        EXPECT_LE(std::abs(shared->fromFactor - 1), djmix::kMaxTempoChange);
     }
-    EXPECT_FALSE(match(114, 131, false));
+    EXPECT_FALSE(match(114, 123, false));
+    EXPECT_FALSE(match(114, 131));
     EXPECT_FALSE(match(128, 95));
     EXPECT_FALSE(djmix::matchTempo(Bpm(), Bpm(95), 1.0, true));
 }
@@ -186,6 +191,63 @@ TEST(DjMixPlanTest, CountsPhrasesFromHotCue) {
     EXPECT_LE(plan.fromEnd, from.end);
     // First bar of the track, not the hot cue itself
     EXPECT_NEAR(1, beatOf(plan.toStart, 120), 0.01);
+}
+
+TEST(DjMixPlanTest, LeavesBeforeTheDrumsDo) {
+    auto from = trackInfo(120, 200);
+    // Only a melody from beat 320 on, still as loud as before
+    for (int bar = 80; bar < 100; ++bar) {
+        from.bars[bar].drums = 0.1;
+    }
+    EXPECT_EQ(80, djmix::findDrumsEnd(from.bars));
+    const auto plan = djmix::makePlan(from, trackInfo(120, 200), 10, false, false);
+    EXPECT_EQ(djmix::Style::Beatmatched, plan.style);
+    EXPECT_LE(beatOf(plan.fromEnd, 120), 320.01);
+    EXPECT_GE(beatOf(plan.fromEnd, 120), 300);
+
+    // Already too late
+    from.position = atSecond(165);
+    EXPECT_GE(djmix::makePlan(from, trackInfo(120, 200), 10, false, false).fromBegin,
+            from.position);
+}
+
+TEST(DjMixPlanTest, PlaysVocalIntroOverTheDrums) {
+    const auto from = trackInfo(120, 200);
+    auto to = trackInfo(120, 200);
+    for (int bar = 0; bar < 20; ++bar) {
+        to.bars[bar].drums = 0.1;
+    }
+    // One lonely drum fill is not the beginning
+    to.bars[5].drums = 1;
+    EXPECT_EQ(20, djmix::findFirstDrums(to.bars, 0));
+    auto plan = djmix::makePlan(from, to, 10, false, false);
+    EXPECT_TRUE(plan.isBreak);
+    EXPECT_EQ(32, plan.leadBeats);
+    EXPECT_NEAR(80 - 32, beatOf(plan.toStart, 120), 0.01);
+
+    // Voices don't fit together in distant keys
+    auto fromKey = from;
+    fromKey.key = ChromaticKey::C_MAJOR;
+    to.key = ChromaticKey::F_SHARP_MAJOR;
+    plan = djmix::makePlan(fromKey, to, 10, false, false);
+    EXPECT_FALSE(plan.harmonic);
+    EXPECT_EQ(4, plan.leadBeats);
+    EXPECT_NEAR(80 - 4, beatOf(plan.toStart, 120), 0.01);
+}
+
+TEST(DjMixPlanTest, PrefersCloseTemposAndKeys) {
+    using mixxx::Bpm;
+    const auto key = ChromaticKey::A_MINOR;
+    const auto cost = [key](double bpm, ChromaticKey toKey) {
+        return djmix::matchCost(Bpm(120), key, Bpm(bpm), toKey);
+    };
+    EXPECT_NEAR(0, cost(120, key), 1e-9);
+    // C major has the same notes
+    EXPECT_LT(cost(120, ChromaticKey::C_MAJOR), cost(120, ChromaticKey::F_SHARP_MAJOR));
+    EXPECT_LT(cost(121, key), cost(126, key));
+    EXPECT_LT(cost(121, key), cost(120, ChromaticKey::F_SHARP_MAJOR));
+    EXPECT_LT(cost(126, ChromaticKey::F_SHARP_MAJOR), djmix::kMaxMatchCost);
+    EXPECT_GT(cost(95, key), djmix::kMaxMatchCost);
 }
 
 TEST(DjMixPlanTest, UsesOutroSetByUser) {
@@ -351,6 +413,7 @@ class DjMixEngineTest : public BaseSignalPathTest {
         ASSERT_TRUE(MixxxDb::initDatabaseSchema(mixxx::DbConnectionPooled(pool)));
         m_pTrackCollectionManager = std::make_unique<TrackCollectionManager>(
                 nullptr, config(), pool, [](Track* pTrack) { delete pTrack; });
+        connectTrackSource();
         auto& playlistDao =
                 m_pTrackCollectionManager->internalCollection()->getPlaylistDAO();
         int playlistId = playlistDao.getPlaylistIdFromName(AUTODJ_TABLE);
@@ -388,6 +451,40 @@ class DjMixEngineTest : public BaseSignalPathTest {
 #endif
                             play);
                 });
+    }
+
+    /// The queue shows the tempo and key of its tracks
+    void connectTrackSource() {
+        TrackCollection* pCollection = m_pTrackCollectionManager->internalCollection();
+        QStringList columns = {LIBRARYTABLE_ID,
+                LIBRARYTABLE_PLAYED,
+                LIBRARYTABLE_TIMESPLAYED,
+                LIBRARYTABLE_ARTIST,
+                LIBRARYTABLE_TITLE,
+                LIBRARYTABLE_KEY,
+                LIBRARYTABLE_KEY_ID,
+                LIBRARYTABLE_BPM,
+                LIBRARYTABLE_BPM_LOCK,
+                TRACKLOCATIONSTABLE_LOCATION,
+                TRACKLOCATIONSTABLE_FSDELETED};
+        QStringList qualifiedColumns;
+        for (const QString& column : columns) {
+            qualifiedColumns.append(mixxx::trackschema::tableForColumn(column) +
+                    QLatin1Char('.') + column);
+        }
+        const QString view = QStringLiteral("library_cache_view");
+        QSqlQuery query(pCollection->database());
+        ASSERT_TRUE(query.exec(QStringLiteral(
+                "CREATE TEMPORARY VIEW IF NOT EXISTS %1 AS SELECT %2 FROM library "
+                "INNER JOIN track_locations ON library.location = track_locations.id")
+                                       .arg(view, qualifiedColumns.join(','))));
+        pCollection->connectTrackSource(QSharedPointer<BaseTrackCache>(
+                new BaseTrackCache(pCollection,
+                        view,
+                        LIBRARYTABLE_ID,
+                        std::move(columns),
+                        {LIBRARYTABLE_TITLE},
+                        true)));
     }
 
     /// Writes a track with a short tone burst on every beat and queues it.
@@ -533,6 +630,7 @@ class DjMixEngineTest : public BaseSignalPathTest {
 };
 
 TEST_F(DjMixEngineTest, MixesOnTheBeatAndReturnsToOriginalTempo) {
+    config()->setValue(ConfigKey(QStringLiteral("[Auto DJ]"), QStringLiteral("SmartOrder")), false);
     queueTrack("a", steadyBeats(124, 80));
     queueTrack("b", steadyBeats(120, 160));
     queueTrack("c", steadyBeats(122, 80));
@@ -633,13 +731,13 @@ TEST_F(DjMixEngineTest, CutsBetweenDistantTempos) {
 
 TEST_F(DjMixEngineTest, DistantTemposMeetHalfway) {
     queueTrack("a", steadyBeats(114, 120));
-    queueTrack("b", steadyBeats(131, 160));
-    queueTrack("c", steadyBeats(131, 80));
+    queueTrack("b", steadyBeats(122, 160));
+    queueTrack("c", steadyBeats(122, 80));
     ASSERT_EQ(AutoDJProcessor::ADJ_OK, m_pProcessor->toggleAutoDJ(true));
     ASSERT_TRUE(runUntil([this] { return isFading(); }, 60));
-    const double tempo = std::sqrt(114.0 * 131.0);
+    const double tempo = std::sqrt(114.0 * 122.0);
     EXPECT_NEAR(tempo / 114, control(m_sGroup1, "rate_ratio"), 0.002);
-    EXPECT_NEAR(tempo / 131, control(m_sGroup2, "rate_ratio"), 0.002);
+    EXPECT_NEAR(tempo / 122, control(m_sGroup2, "rate_ratio"), 0.002);
     ASSERT_TRUE(runUntil([this] { return !isFading(); }, 60));
     const auto offsets = beatOffsets();
     EXPECT_GE(offsets.size(), 16u);
@@ -696,7 +794,7 @@ TEST_F(DjMixEngineTest, FadeNowWaitsForBeats) {
 
 TEST_F(DjMixEngineTest, UsesBeatsFoundAfterLoading) {
     queueTrack("a", steadyBeats(120, 120));
-    queueTrack("b", steadyBeats(110, 160));
+    queueTrack("b", steadyBeats(117, 160));
     const auto pBeats = m_tracks[1]->getBeats();
     m_tracks[1]->trySetBeats(nullptr);
     ASSERT_EQ(AutoDJProcessor::ADJ_OK, m_pProcessor->toggleAutoDJ(true));
@@ -704,10 +802,42 @@ TEST_F(DjMixEngineTest, UsesBeatsFoundAfterLoading) {
     EXPECT_DOUBLE_EQ(1.0, control(m_sGroup2, "rate_ratio"));
     // Bars start with the third beat
     m_tracks[1]->trySetBeats(mixxx::Beats::fromConstTempo(kSampleRate,
-            FramePos(std::round(2 * 60.0 / 110 * kSampleRate)),
-            mixxx::Bpm(110),
+            FramePos(std::round(2 * 60.0 / 117 * kSampleRate)),
+            mixxx::Bpm(117),
             QStringLiteral("bars=1")));
     runUntil([] { return false; }, 1);
-    EXPECT_GT(control(m_sGroup2, "rate_ratio"), 1.03);
+    EXPECT_NEAR(120.0 / 117, control(m_sGroup2, "rate_ratio"), 0.001);
     EXPECT_NEAR(2.0 / 160, control(m_sGroup2, "playposition"), 0.001);
+}
+
+TEST_F(DjMixEngineTest, ChoosesTheTrackThatFitsBest) {
+    queueTrack("a", steadyBeats(120, 200));
+    queueTrack("b", steadyBeats(92, 160));
+    queueTrack("c", steadyBeats(119, 160));
+    queueTrack("d", steadyBeats(119, 160));
+    m_tracks[0]->setKey(ChromaticKey::C_MAJOR, mixxx::track::io::key::USER);
+    m_tracks[2]->setKey(ChromaticKey::F_SHARP_MAJOR, mixxx::track::io::key::USER);
+    m_tracks[3]->setKey(ChromaticKey::G_MAJOR, mixxx::track::io::key::USER);
+    for (const TrackPointer& pTrack : m_tracks) {
+        m_pTrackCollectionManager->saveTrack(pTrack);
+    }
+    m_pProcessor->getTableModel()->select();
+    ASSERT_EQ(AutoDJProcessor::ADJ_OK, m_pProcessor->toggleAutoDJ(true));
+    ASSERT_TRUE(runUntil(
+            [this] { return m_players.getDeckBase(1)->getLoadedTrack() != nullptr; }, 5));
+    EXPECT_EQ(m_tracks[3], m_players.getDeckBase(1)->getLoadedTrack());
+
+    // The user decides
+    auto* pModel = m_pProcessor->getTableModel();
+    for (int row = 0; row < pModel->rowCount(); ++row) {
+        if (pModel->getTrackId(pModel->index(row, 0)) == m_tracks[1]->getId()) {
+            pModel->moveTrack(pModel->index(row, 0), pModel->index(0, 0));
+            break;
+        }
+    }
+    ASSERT_TRUE(runUntil(
+            [this] {
+                return m_players.getDeckBase(1)->getLoadedTrack() == m_tracks[1];
+            },
+            5));
 }

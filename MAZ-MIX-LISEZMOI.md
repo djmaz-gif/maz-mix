@@ -115,16 +115,26 @@ pochette.
 Glisse tes morceaux dans **Auto DJ**, choisis le mode **Mix DJ** (choisi par
 défaut) et active l'Auto DJ. Pour chaque enchaînement, MaZ Mix :
 
-- règle le tempo du morceau suivant dès qu'il est chargé, avant qu'il démarre
-  (tonalité conservée). Jusqu'à 6 % d'écart, il s'adapte seul. Jusqu'à 17 %, les
-  deux morceaux font chacun la moitié du chemin : celui qui joue change
-  doucement pendant les 32 temps d'avant. Après le mix, retour doucement au
-  tempo d'origine ;
+- choisit dans la liste le morceau qui va le mieux avec celui en cours, d'après
+  le BPM et la clé (bouton **Ordre DJ**, activé par défaut). Un morceau que tu
+  glisses tout en haut de la liste passe toujours en premier. Bouton désactivé,
+  la liste est jouée dans l'ordre ;
+- règle le tempo du morceau suivant dès qu'il est chargé, avant qu'il démarre,
+  avec le Master Tempo (la tonalité ne bouge pas). Aucun morceau n'est changé de
+  plus de 4 %. Si ça ne suffit pas, les deux font chacun la moitié du chemin :
+  celui qui joue change doucement pendant les 32 temps d'avant. Après le mix,
+  retour doucement au tempo d'origine ;
+- quitte le morceau en cours avant que sa batterie s'arrête : une fin avec
+  seulement une mélodie n'est pas jouée ;
+- si le morceau suivant commence par une voix ou une mélodie seule, la pose sur
+  la batterie du morceau en cours, et fait tomber le premier kick pile au
+  changement ;
 - compte les mesures et les phrases des deux morceaux et fait tomber le
   changement de basse sur le « 1 » d'une phrase ;
-- si le morceau suivant commence par un break (sans basse, batterie seule, voix
-  seule...), le lance à l'avance, pour que le break passe sur la fin du morceau
-  en cours et que la basse arrive pile au changement ;
+- si la basse arrive plus tard que la batterie, le lance aussi à l'avance, pour
+  que la basse arrive pile au changement ;
+- mélange longtemps les morceaux dont les clés vont ensemble. Si elles se
+  heurtent, le passage est court et les mélodies ne se superposent presque pas ;
 - termine le mix avant que le morceau en cours ne baisse de lui-même ;
 - échange les basses à l'EQ ou avec les stems. Avec un fichier stems, fait
   sortir la voix avant que l'autre n'entre ;
@@ -153,6 +163,13 @@ sélectionne tes morceaux dans **Analyser** et lance l'analyse.
 Les morceaux déjà analysés par une ancienne version sont analysés à nouveau, sauf
 ceux dont le BPM est verrouillé (cadenas). Une grille écrite par MaZ Tri est
 gardée. Le choix se fait dans **Préférences > Détection de battement**.
+
+### Le Cue sur le premier kick
+
+Après l'analyse, le Cue est posé sur le premier kick qui tombe sur un « 1 », et
+le morceau est chargé à cet endroit. Un Cue que tu as placé toi-même n'est jamais
+déplacé. Le **Master Tempo** est activé d'office sur toutes les platines, son
+bouton est sous le disque.
 
 Avec la DJM-S11, laisse les faders des voies ouverts et le crossfader au centre :
 MaZ Mix règle le niveau de chaque platine avant la table. Le contrôle vinyle est

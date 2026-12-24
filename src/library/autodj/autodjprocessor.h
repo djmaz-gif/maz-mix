@@ -290,7 +290,19 @@ class AutoDJProcessor : public QObject {
     double framePositionToSeconds(mixxx::audio::FramePos position, DeckAttributes* pDeck);
 
     TrackPointer getNextTrackFromQueue();
+    /// Loads the track of the queue that fits best after the playing one, or the
+    /// first one if the user wants that.
     bool loadNextTrackFromQueue(const DeckAttributes& pDeck, bool play = false);
+    /// What is needed to find a good next track
+    struct Match {
+        mixxx::Bpm bpm;
+        mixxx::track::io::key::ChromaticKey key = mixxx::track::io::key::INVALID;
+    };
+    bool isSmartOrderEnabled() const;
+    Match matchInQueue(int row) const;
+    /// Returns -1 if there is no other track
+    int findBestMatchInQueue(const Match& previous, const QSet<int>& excludedRows) const;
+    void moveBestMatchToTopOfQueue(const DeckAttributes& deck);
     void calculateTransition(DeckAttributes* pFromDeck,
             DeckAttributes* pToDeck,
             bool seekToStartPoint);
@@ -356,6 +368,10 @@ class AutoDJProcessor : public QObject {
     bool m_djMixActive;
     /// The user wants the DJ mix to start with the next bar
     bool m_djMixNow;
+    bool m_movingBestMatch;
+    bool m_removingFirstTrack;
+    /// Moved to the top of the queue by the user
+    TrackId m_firstTrackOfUser;
     /// The user has already started the incoming track, leave its levels alone
     bool m_djMixToDeckWasPlaying;
     /// The stopped deck that already has the tempo of the next DJ mix
@@ -371,6 +387,9 @@ class AutoDJProcessor : public QObject {
     /// "Fade now" has been requested, but the beats are not known yet
     QTimer m_fadeWhenAnalyzed;
     QSet<TrackId> m_analyzedAhead;
+    /// Keeps the waveforms of the next tracks in memory. Otherwise they would
+    /// have to wait for the analyzer again after they have been loaded.
+    std::vector<TrackPointer> m_upcomingTracks;
 
     PlayerManagerInterface* m_pPlayerManager;
     std::vector<std::unique_ptr<DeckAttributes>> m_decks;

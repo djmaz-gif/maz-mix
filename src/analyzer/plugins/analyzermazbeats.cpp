@@ -17,6 +17,8 @@ namespace {
 const QString kWeightsPath = QStringLiteral(":/analyzer/beatthis-small.bin");
 
 constexpr int kEnvelopeStep = 64;
+/// Keeps the frequencies below about 100 Hz
+constexpr double kBassSmoothing = 0.03;
 /// Zero crossings of the resampling filter on each side
 constexpr int kFilterCrossings = 16;
 
@@ -33,6 +35,12 @@ constexpr int kSmoothBeats = 8;
 /// This many beats at about the same distance are a reliable tempo
 constexpr int kSteadyBeats = 12;
 constexpr double kSteadyTolerance = 0.07;
+/// The kick proves the position of the beats if it is that much louder there
+/// than between them, for this many beats, and if it isn't much quieter than
+/// in the rest of the track
+constexpr double kMinKickRatio = 1.5;
+constexpr int kMinProvenBeats = 16;
+constexpr double kMinKickLevel = 0.3;
 /// The number of downbeats at an unexpected place that are needed to accept
 /// that a bar was shorter or longer than 4 beats
 constexpr double kBarChangePenalty = 6;
@@ -127,38 +135,111 @@ double lengthAround(const std::vector<double>& peaks, int i) {
     return median(lengths);
 }
 
+/// How much the lowest frequencies rise at a position, that is where a kick or
+/// a bass note begins
+double bassAttack(const std::vector<float>& bass, double envelopeStep, double position) {
+    const auto index = [&](double seconds) {
+        return std::clamp(static_cast<int>((position + seconds) / envelopeStep),
+                0,
+                static_cast<int>(bass.size()));
+    };
+    const int begin = index(-0.07);
+    const int middle = index(-0.02);
+    const int end = index(0.06);
+    if (middle <= begin || end <= middle) {
+        return 0;
+    }
+    const double before = std::accumulate(bass.begin() + begin, bass.begin() + middle, 0.0) /
+            (middle - begin);
+    const double highest = *std::max_element(bass.begin() + index(-0.03), bass.begin() + end);
+    return std::max(0.0, highest - before);
+}
+
 /// In parts without drums the network may count the offbeats instead of the
 /// beats. Moves the shorter parts by half a beat. Their downbeats are useless.
-void moveOffbeats(std::vector<double>* pPeaks, std::vector<double>* pDownbeats) {
+/// Parts where the kick proves that the network is right are not moved: some
+/// tracks really continue half a beat earlier or later after a break. Returns
+/// the positions of these breaks.
+std::vector<double> moveOffbeats(std::vector<double>* pPeaks,
+        std::vector<double>* pDownbeats,
+        const std::vector<float>& bass,
+        double envelopeStep) {
     std::vector<double>& peaks = *pPeaks;
     const int size = static_cast<int>(peaks.size());
-    std::vector<bool> isOther(size, false);
+    struct Part {
+        int begin;
+        int end;
+        bool isOther;
+        bool isProven;
+        bool isMoved;
+    };
+    std::vector<Part> parts;
     std::vector<double> lengths(size);
     int others = 0;
     for (int i = 0; i < size; ++i) {
         lengths[i] = lengthAround(peaks, i);
-        if (i == 0) {
-            continue;
+        const double steps = i > 0 ? (peaks[i] - peaks[i - 1]) / lengths[i] : 0.5;
+        if (std::abs(steps - std::floor(steps) - 0.5) < 0.2) {
+            parts.push_back({i, i, !parts.empty() && !parts.back().isOther, false, false});
         }
-        const double steps = (peaks[i] - peaks[i - 1]) / lengths[i];
-        const bool jump = std::abs(steps - std::floor(steps) - 0.5) < 0.2;
-        isOther[i] = isOther[i - 1] != jump;
-        others += isOther[i] ? 1 : 0;
+        ++parts.back().end;
+        others += parts.back().isOther ? 1 : 0;
     }
-    const bool offbeat = others * 2 <= size;
+
+    std::vector<double> onBeat(size);
+    for (int i = 0; i < size; ++i) {
+        onBeat[i] = bassAttack(bass, envelopeStep, peaks[i]);
+    }
+    const double typical = median(onBeat);
+    for (Part& part : parts) {
+        const int count = part.end - part.begin;
+        double on = 0;
+        double off = 0;
+        for (int i = part.begin; i < part.end; ++i) {
+            on += onBeat[i];
+            off += bassAttack(bass, envelopeStep, peaks[i] + lengths[i] / 2);
+        }
+        part.isProven = count >= kMinProvenBeats && on > 0 && on > kMinKickRatio * off &&
+                on > kMinKickLevel * typical * count;
+        part.isMoved = part.isOther == (others * 2 <= size) && !part.isProven;
+    }
+
     const auto isUseless = [&](double downbeat) {
-        const int next = static_cast<int>(
-                std::lower_bound(peaks.begin(), peaks.end(), downbeat - 0.001) - peaks.begin());
-        return isOther[std::min(next, size - 1)] == offbeat;
+        const int next = std::min(size - 1,
+                static_cast<int>(
+                        std::lower_bound(peaks.begin(), peaks.end(), downbeat - 0.001) -
+                        peaks.begin()));
+        return std::any_of(parts.begin(), parts.end(), [next](const Part& part) {
+            return part.isMoved && next >= part.begin && next < part.end;
+        });
     };
     pDownbeats->erase(std::remove_if(pDownbeats->begin(), pDownbeats->end(), isUseless),
             pDownbeats->end());
-    for (int i = 0; i < size; ++i) {
-        if (isOther[i] == offbeat) {
-            peaks[i] += lengths[i] / 2;
+
+    std::vector<double> breaks;
+    std::vector<double> moved;
+    int previousProven = -1;
+    size_t keep = 0;
+    for (int k = 0; k < static_cast<int>(parts.size()); ++k) {
+        const Part& part = parts[k];
+        if (part.isProven) {
+            if (previousProven >= 0 && parts[previousProven].isOther != part.isOther) {
+                // The few beats in between fit neither to one nor the other
+                moved.resize(keep);
+                breaks.push_back((moved.back() + peaks[part.begin]) / 2);
+            }
+            previousProven = k;
+        }
+        for (int i = part.begin; i < part.end; ++i) {
+            moved.push_back(peaks[i] + (part.isMoved ? lengths[i] / 2 : 0));
+        }
+        if (part.isProven) {
+            keep = moved.size();
         }
     }
+    peaks = std::move(moved);
     std::sort(peaks.begin(), peaks.end());
+    return breaks;
 }
 
 /// Numbers the beats, leaving out wrong ones and leaving gaps for missing ones
@@ -210,20 +291,25 @@ std::pair<int, int> findSteadyRange(
 
 /// The network has a resolution of 20 ms. Positions become much more accurate
 /// by fitting a line through the beats around each beat.
+/// @param first, last the range of beats to use, without a break inside
 double smoothBeat(const std::vector<double>& numbers,
         const std::vector<double>& beats,
-        int number) {
-    const auto index = [&numbers](double value) {
-        return static_cast<int>(
-                std::lower_bound(numbers.begin(), numbers.end(), value) - numbers.begin());
+        int number,
+        int first,
+        int last) {
+    const auto index = [&](double value) {
+        return static_cast<int>(std::lower_bound(numbers.begin() + first,
+                                        numbers.begin() + last,
+                                        value) -
+                numbers.begin());
     };
     int begin = index(number - kSmoothBeats);
     int end = index(number + kSmoothBeats + 1);
     if (end - begin < 6) {
         // No drums here, use the closest known beats
         const int center = index(number);
-        begin = std::max(0, center - 6);
-        end = std::min(static_cast<int>(numbers.size()), center + 6);
+        begin = std::max(first, center - 6);
+        end = std::min(last, center + 6);
     }
     std::vector<double> x;
     double reach = 0;
@@ -362,13 +448,18 @@ std::vector<int> countBars(const std::vector<double>& beats,
 TrackedBeats trackBeats(const std::vector<float>& beatLogits,
         const std::vector<float>& downbeatLogits,
         const std::vector<float>& envelope,
+        const std::vector<float>& bass,
         double envelopeStep) {
     std::vector<double> peaks = findPeaks(beatLogits);
     if (static_cast<int>(peaks.size()) < kMinBeats) {
         return {};
     }
     std::vector<double> downbeatPeaks = findPeaks(downbeatLogits);
-    moveOffbeats(&peaks, &downbeatPeaks);
+    const std::vector<double> breaks =
+            moveOffbeats(&peaks, &downbeatPeaks, bass, envelopeStep);
+    if (static_cast<int>(peaks.size()) < kMinBeats) {
+        return {};
+    }
     std::vector<double> numbers;
     std::vector<double> known;
     numberBeats(peaks, &numbers, &known);
@@ -402,8 +493,34 @@ TrackedBeats trackBeats(const std::vector<float>& beatLogits,
     }
     std::vector<double> beats(count);
     std::vector<double> deviations(count);
+    int first = 0;
+    for (size_t part = 0; part <= breaks.size(); ++part) {
+        const int last = part == breaks.size()
+                ? static_cast<int>(known.size())
+                : static_cast<int>(
+                          std::lower_bound(known.begin(), known.end(), breaks[part]) -
+                          known.begin());
+        const bool isLast = part == breaks.size();
+        if (!isLast && (last - first < kMinBeats || static_cast<int>(known.size()) - last < kMinBeats)) {
+            // The other side of the break has been cut off
+            continue;
+        }
+        const int begin = static_cast<int>(numbers[first]);
+        const int end = static_cast<int>(numbers[last - 1]);
+        for (int i = begin; i <= end; ++i) {
+            beats[i] = smoothBeat(numbers, known, i, first, last);
+        }
+        if (first > 0) {
+            // Spread the beats of the break evenly
+            const int before = static_cast<int>(numbers[first - 1]);
+            for (int i = before + 1; i < begin; ++i) {
+                beats[i] = beats[before] +
+                        (beats[begin] - beats[before]) * (i - before) / (begin - before);
+            }
+        }
+        first = last;
+    }
     for (int i = 0; i < count; ++i) {
-        beats[i] = smoothBeat(numbers, known, i);
         deviations[i] = std::abs(beats[i] - line.at(i));
     }
     const auto percentile = deviations.begin() + (count - 1) * 95 / 100;
@@ -574,9 +691,14 @@ void AnalyzerMazBeats::resample() {
 void AnalyzerMazBeats::addEnvelope(const std::vector<float>& samples) {
     for (const float sample : samples) {
         m_envelopeSum += static_cast<double>(sample) * sample;
+        m_bassLow1 += kBassSmoothing * (sample - m_bassLow1);
+        m_bassLow2 += kBassSmoothing * (m_bassLow1 - m_bassLow2);
+        m_bassSum += m_bassLow2 * m_bassLow2;
         if (++m_envelopeCount == kEnvelopeStep) {
             m_envelope.push_back(static_cast<float>(
                     std::log(m_envelopeSum / kEnvelopeStep + 1e-5)));
+            m_bass.push_back(static_cast<float>(std::sqrt(m_bassSum / kEnvelopeStep)));
+            m_bassSum = 0;
             m_envelopeSum = 0;
             m_envelopeCount = 0;
         }
@@ -590,6 +712,7 @@ bool AnalyzerMazBeats::finalize() {
     TrackedBeats result = trackBeats(m_network.beats(),
             m_network.downbeats(),
             m_envelope,
+            m_bass,
             static_cast<double>(kEnvelopeStep) / BeatThis::kSampleRate);
     m_beats = std::move(result.beats);
     m_bars = std::move(result.bars);

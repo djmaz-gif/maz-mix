@@ -108,7 +108,7 @@ Description:
       <!-- Key Control -->
       <Template src="skins:MaZ/helpers/skin_settings_button_2state.xml">
         <SetVariable name="TooltipId">show_key_controls</SetVariable>
-        <SetVariable name="Text">Tonalité</SetVariable>
+        <SetVariable name="Text">Master Tempo</SetVariable>
         <SetVariable name="Setting">[Skin],show_key_controls</SetVariable>
       </Template>
 

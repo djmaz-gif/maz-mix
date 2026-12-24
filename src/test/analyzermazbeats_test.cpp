@@ -2,6 +2,7 @@
 
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <cmath>
 #include <numbers>
 #include <vector>
@@ -14,6 +15,7 @@ struct Predictions {
     std::vector<float> beats;
     std::vector<float> downbeats;
     std::vector<float> envelope;
+    std::vector<float> bass;
 };
 
 /// What the network would say about a track with a hit on each beat
@@ -38,7 +40,7 @@ Predictions predictions(const std::vector<double>& beats, const std::vector<int>
 }
 
 mixxx::TrackedBeats track(const Predictions& input) {
-    return mixxx::trackBeats(input.beats, input.downbeats, input.envelope, kEnvelopeStep);
+    return mixxx::trackBeats(input.beats, input.downbeats, input.envelope, input.bass, kEnvelopeStep);
 }
 
 } // namespace
@@ -176,4 +178,29 @@ TEST(AnalyzerMazBeatsTest, FindsBeatsOfDrums) {
                                 .value() /
             kRate;
     EXPECT_NEAR(kFirstBeat + 32 * 60 / kBpm, beat, 0.015);
+}
+
+TEST(AnalyzerMazBeatsTest, BelievesTheKickAfterBreak) {
+    // The music continues half a beat too late after the break
+    std::vector<double> beats;
+    std::vector<int> bars;
+    for (int i = 0; i < 224; ++i) {
+        beats.push_back(0.4 + (i < 120 ? i : i + 4.5) * 0.53);
+        if (i % 4 == 0) {
+            bars.push_back(i);
+        }
+    }
+    Predictions input = predictions(beats, bars);
+    input.bass.assign(input.envelope.size(), 0.01f);
+    for (const double beat : beats) {
+        const int begin = static_cast<int>(std::round(beat / kEnvelopeStep));
+        std::fill_n(input.bass.begin() + begin, 30, 0.2f);
+    }
+    const auto result = track(input);
+    for (const double beat : beats) {
+        const auto next = std::lower_bound(
+                result.beats.begin(), result.beats.end(), beat - 0.02);
+        ASSERT_NE(result.beats.end(), next);
+        EXPECT_NEAR(beat, *next, 0.012);
+    }
 }

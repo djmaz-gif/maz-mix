@@ -14,6 +14,15 @@
 #include "track/beatfactory.h"
 #include "track/track.h"
 
+namespace {
+
+/// Increase this if AnalyzerMazBeats has learned something new, to analyze all
+/// tracks again. Tracks with BPM lock are not touched.
+const QString kMazBeatsRevisionKey = QStringLiteral("maz_revision");
+const QString kMazBeatsRevision = QStringLiteral("2");
+
+} // namespace
+
 // static
 QList<mixxx::AnalyzerPluginInfo> AnalyzerBeats::availablePlugins() {
     QList<mixxx::AnalyzerPluginInfo> plugins;
@@ -177,8 +186,10 @@ bool AnalyzerBeats::shouldAnalyze(TrackPointer pTrack) const {
             // Beatgrid from the file tags
             return m_bPreferencesReanalyzeImported;
         }
-        // This analyzer has no settings that would change the result
-        return false;
+        // This analyzer has no settings that would change the result, only
+        // updates do that.
+        return !subVersion.contains(kMazBeatsRevisionKey + QLatin1Char('=') +
+                kMazBeatsRevision);
     }
 
     if (subVersion.isEmpty() && pBeats->firstBeat() <= mixxx::audio::kStartFramePos &&
@@ -312,6 +323,7 @@ QHash<QString, QString> AnalyzerBeats::getExtraVersionInfo(
     extraVersionInfo["vamp_plugin_id"] = pluginId;
     if (pluginId == mixxx::AnalyzerMazBeats::pluginInfo().id()) {
         extraVersionInfo[mixxx::Beats::kBarsKey] = "1";
+        extraVersionInfo[kMazBeatsRevisionKey] = kMazBeatsRevision;
     }
     if (bPreferencesFastAnalysis) {
         extraVersionInfo["fast_analysis"] = "1";

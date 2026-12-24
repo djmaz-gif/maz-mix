@@ -56,8 +56,8 @@ Platine, Cue / Lecture / Sync. Variables : Group, DeckStart, DeckEnd, DeckColor
           </Template>
           <Template src="skins:MaZ/club/toggle.xml">
             <SetVariable name="Name">ClubOption</SetVariable>
-            <SetVariable name="Size">20me,22f</SetVariable>
-            <SetVariable name="Text">Tonalité</SetVariable>
+            <SetVariable name="Size">78f,22f</SetVariable>
+            <SetVariable name="Text">Master Tempo</SetVariable>
             <SetVariable name="Tip">keylock</SetVariable>
             <SetVariable name="ConfigKey"><Variable name="Group"/>,keylock</SetVariable>
           </Template>

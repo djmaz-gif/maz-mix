@@ -16,6 +16,7 @@
 #include "controllers/keyboard/keyboardeventfilter.h"
 #include "database/mixxxdb.h"
 #include "effects/effectsmanager.h"
+#include "engine/controls/cuecontrol.h"
 #include "engine/enginemixer.h"
 #ifdef __RUBBERBAND__
 #include "engine/bufferscalers/rubberbandworkerpool.h"
@@ -84,6 +85,23 @@
 #endif
 
 namespace {
+/// Changes some defaults of Mixxx once, also for existing settings: master
+/// tempo is on, and tracks are loaded at their main cue, the first kick.
+void applyDjDefaults(UserSettings* pConfig) {
+    const ConfigKey versionKey(QStringLiteral("[MaZ]"), QStringLiteral("DjDefaultsVersion"));
+    if (pConfig->getValue(versionKey, 0) >= 1) {
+        return;
+    }
+    for (int deck = 1; deck <= 4; ++deck) {
+        pConfig->setValue(ConfigKey(QStringLiteral("[Channel%1]").arg(deck),
+                                  QStringLiteral("keylock")),
+                1);
+    }
+    pConfig->setValue(ConfigKey(QStringLiteral("[Controls]"), QStringLiteral("CueRecall")),
+            static_cast<int>(SeekOnLoadMode::MainCue));
+    pConfig->setValue(versionKey, 1);
+}
+
 const mixxx::Logger kLogger("CoreServices");
 constexpr int kMicrophoneCount = 4;
 constexpr int kAuxiliaryCount = 4;
@@ -455,6 +473,7 @@ void CoreServices::initializeSettings() {
     }
 
     m_pSettingsManager = std::make_unique<SettingsManager>(settingsPath);
+    applyDjDefaults(m_pSettingsManager->settings().data());
 }
 
 void CoreServices::initializeLogging() {
