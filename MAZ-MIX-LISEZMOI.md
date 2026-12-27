@@ -177,7 +177,9 @@ de Linz (licence MIT). Elle suit un batteur dont le tempo bouge et trouve le
 premier temps de chaque mesure. Pour un morceau fait à la machine, MaZ Mix garde
 un seul tempo du début à la fin, même pendant les breaks sans batterie. Les
 versions pour DJ qui changent de tempo en route (« Transition 125-100 BPM ») ont
-une grille pour chaque partie. Tout se passe sur ton ordinateur. L'analyse prend
+une grille pour chaque partie. Dans une version Extended faite maison, l'intro et la fin ajoutées
+gardent leur propre tempo, même s'il n'a qu'un demi-BPM d'écart avec le titre.
+Tout se passe sur ton ordinateur. L'analyse prend
 de 10 à 30 secondes par morceau, au chargement : pour tout préparer d'avance,
 sélectionne tes morceaux dans **Analyser** et lance l'analyse.
 

@@ -77,6 +77,14 @@ constexpr double kMinTempoJump = 0.06;
 constexpr double kSameTempoTolerance = 0.02;
 constexpr double kMinSameTempo = 0.8;
 
+/// Extended versions often got an intro and an outro with slightly other tempos
+constexpr int kMinEdgeBeats = 32;
+constexpr int kMaxEdgeBeats = 96;
+constexpr int kEdgeContextBeats = 32;
+constexpr double kMinEdgeDrift = 0.03;
+constexpr double kMaxEdgeError = 0.012;
+constexpr double kMinEdgePeaks = 0.75;
+
 double median(std::vector<double> values) {
     DEBUG_ASSERT(!values.empty());
     const auto middle = values.begin() + values.size() / 2;
@@ -931,8 +939,104 @@ NumberedBeats followBeats(std::vector<double> peaks,
     return result;
 }
 
+/// Corrects the beats of an added intro (or outro, if reversed) with another
+/// tempo than the rest of the track. Returns false if there is none.
+bool adjustEdge(std::vector<double>* pBeats, const std::vector<double>& peaks, bool reversed) {
+    std::vector<double>& beats = *pBeats;
+    const int count = static_cast<int>(beats.size());
+    if (count < 2 * (kMaxEdgeBeats + kEdgeContextBeats) || peaks.empty()) {
+        return false;
+    }
+    const auto index = [&](int beat) {
+        return reversed ? count - 1 - beat : beat;
+    };
+    const double length = (beats.back() - beats.front()) / (count - 1);
+    // How much later than the beats the peaks are
+    const auto differenceAt = [&](int beat) -> std::optional<double> {
+        const double position = beats[index(beat)];
+        const auto next = std::lower_bound(peaks.begin(), peaks.end(), position);
+        double difference = length;
+        if (next != peaks.end()) {
+            difference = *next - position;
+        }
+        if (next != peaks.begin() && position - *std::prev(next) < difference) {
+            difference = *std::prev(next) - position;
+        }
+        return std::abs(difference) < 0.25 * length ? std::make_optional(difference)
+                                                    : std::nullopt;
+    };
+    std::vector<std::optional<double>> differences;
+    std::vector<double> usual;
+    for (int beat = 0; beat < count; ++beat) {
+        differences.push_back(differenceAt(beat));
+        if (differences.back()) {
+            usual.push_back(*differences.back());
+        }
+    }
+    if (static_cast<int>(usual.size()) < kMinBeats) {
+        return false;
+    }
+    const double offset = median(usual);
+    int first = 0;
+    while (first < count / 4 && !differences[first]) {
+        ++first;
+    }
+
+    // Straight until the edge ends, then no difference
+    int bestEnd = 0;
+    double bestSlope = 0;
+    double bestError = kMaxEdgeError;
+    for (int end = first + kMinEdgeBeats; end <= first + kMaxEdgeBeats; ++end) {
+        double sumXX = 0;
+        double sumXY = 0;
+        int edgePeaks = 0;
+        for (int beat = first; beat < end; ++beat) {
+            if (differences[beat]) {
+                const double x = end - beat;
+                sumXX += x * x;
+                sumXY += x * (*differences[beat] - offset);
+                ++edgePeaks;
+            }
+        }
+        if (edgePeaks < kMinEdgePeaks * (end - first)) {
+            continue;
+        }
+        const double slope = sumXY / sumXX;
+        if (std::abs(slope) * (end - first) < kMinEdgeDrift) {
+            continue;
+        }
+        // The same beats for each end, to compare them
+        std::vector<double> errors;
+        std::vector<double> edgeErrors;
+        for (int beat = first; beat < first + kMaxEdgeBeats + kEdgeContextBeats; ++beat) {
+            if (!differences[beat]) {
+                continue;
+            }
+            const double expected = offset + slope * std::max(0, end - beat);
+            errors.push_back(std::abs(*differences[beat] - expected));
+            if (beat < end) {
+                edgeErrors.push_back(errors.back());
+            }
+        }
+        const double error = std::accumulate(errors.begin(), errors.end(), 0.0) / errors.size();
+        if (error < bestError && median(edgeErrors) < kMaxEdgeError) {
+            bestError = error;
+            bestEnd = end;
+            bestSlope = slope;
+        }
+    }
+    if (bestEnd == 0) {
+        return false;
+    }
+    for (int beat = 0; beat < bestEnd; ++beat) {
+        beats[index(beat)] += bestSlope * (bestEnd - beat);
+    }
+    return true;
+}
+
 /// Counts the beats of a track with a constant tempo from beginning to end
 NumberedBeats countMachineBeats(const std::vector<Grid>& grids,
+        const std::vector<double>& peaks,
         const std::vector<float>& downbeatLogits,
         const std::vector<float>& envelope,
         const std::vector<float>& bass,
@@ -945,6 +1049,13 @@ NumberedBeats countMachineBeats(const std::vector<Grid>& grids,
         for (int beat = 0; beat < grid.count; ++beat) {
             result.beats.push_back(grid.at(beat));
             result.positions.push_back((first + beat) % kBeatsPerBar);
+        }
+    }
+    if (grids.size() == 1) {
+        for (const bool reversed : {false, true}) {
+            if (adjustEdge(&result.beats, peaks, reversed)) {
+                result.constantTempo = false;
+            }
         }
     }
     const double offset = findOffset(result.beats, envelope, envelopeStep);
@@ -1014,7 +1125,7 @@ TrackedBeats trackPart(const std::vector<float>& beatLogits,
     const std::vector<Grid> grids = findMachineTempo(peaks, envelope, envelopeStep);
     NumberedBeats numbered = grids.empty()
             ? followBeats(peaks, downbeatLogits, envelope, bass, envelopeStep)
-            : countMachineBeats(grids, downbeatLogits, envelope, bass, envelopeStep);
+            : countMachineBeats(grids, peaks, downbeatLogits, envelope, bass, envelopeStep);
     std::vector<double> beats = std::move(numbered.beats);
     std::vector<int> positions = std::move(numbered.positions);
     const int count = static_cast<int>(beats.size());

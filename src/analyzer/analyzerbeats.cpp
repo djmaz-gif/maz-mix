@@ -19,7 +19,7 @@ namespace {
 /// Increase this if AnalyzerMazBeats has learned something new, to analyze all
 /// tracks again. Tracks with BPM lock are not touched.
 const QString kMazBeatsRevisionKey = QStringLiteral("maz_revision");
-const QString kMazBeatsRevision = QStringLiteral("4");
+const QString kMazBeatsRevision = QStringLiteral("5");
 
 /// The same for the vocals
 const QString kVocalsVersion = QStringLiteral("Vocals-1");

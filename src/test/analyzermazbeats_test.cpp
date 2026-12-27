@@ -273,3 +273,23 @@ TEST(AnalyzerMazBeatsTest, FollowsTempoChangeForDjs) {
     }
     EXPECT_EQ(bars, result.bars);
 }
+
+TEST(AnalyzerMazBeatsTest, IntroAndOutroWithOtherTempo) {
+    // An extended version: 100.68 BPM, but the added parts have 100 BPM
+    std::vector<double> beats;
+    std::vector<int> bars;
+    double position = 0.3;
+    for (int i = 0; i < 400; ++i) {
+        beats.push_back(position);
+        position += 60.0 / (i < 32 || i >= 360 ? 100 : 100.68);
+        if (i % 4 == 0) {
+            bars.push_back(i);
+        }
+    }
+    const auto result = track(predictions(beats, bars));
+    ASSERT_EQ(beats.size(), result.beats.size());
+    for (size_t i = 0; i < beats.size(); ++i) {
+        EXPECT_NEAR(beats[i], result.beats[i], 0.015) << i;
+    }
+    EXPECT_EQ(bars, result.bars);
+}
