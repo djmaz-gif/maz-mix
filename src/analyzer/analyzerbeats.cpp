@@ -21,8 +21,8 @@ namespace {
 const QString kMazBeatsRevisionKey = QStringLiteral("maz_revision");
 const QString kMazBeatsRevision = QStringLiteral("5");
 
-/// The same for the vocals
-const QString kVocalsVersion = QStringLiteral("Vocals-1");
+/// The same for the vocals and the bass
+const QString kVocalsVersion = QStringLiteral("Vocals-2");
 
 } // namespace
 
@@ -155,7 +155,7 @@ bool AnalyzerBeats::loadVocals(TrackPointer pTrack) {
             pTrack->getId(), AnalysisDao::TYPE_VOCALS);
     for (const AnalysisDao::AnalysisInfo& analysis : analyses) {
         if (analysis.version == kVocalsVersion && !analysis.data.isEmpty()) {
-            pTrack->setVocals(std::make_shared<mixxx::Vocals>(analysis.data));
+            pTrack->setVocals(mixxx::Vocals::fromByteArray(analysis.data));
             return true;
         }
     }
@@ -179,7 +179,7 @@ void AnalyzerBeats::saveVocals(TrackPointer pTrack) {
     analysis.type = AnalysisDao::TYPE_VOCALS;
     analysis.description = kVocalsVersion;
     analysis.version = kVocalsVersion;
-    analysis.data = pVocals->values();
+    analysis.data = pVocals->toByteArray();
     m_analysisDao.saveAnalysis(&analysis);
 }
 

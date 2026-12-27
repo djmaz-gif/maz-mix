@@ -142,6 +142,9 @@ défaut) et active l'Auto DJ. Pour chaque enchaînement, MaZ Mix :
   changement de basse sur le « 1 » d'une phrase ;
 - si la basse arrive plus tard que la batterie, le lance aussi à l'avance, pour
   que la basse arrive pile au changement ;
+- ne laisse pas de trou sans basse : si celle du nouveau morceau arrive plus tard,
+  l'ancienne reste jusque-là, et si l'ancienne s'arrête avant le changement, la
+  nouvelle prend sa place à la mesure d'avant ;
 - repère où ça chante dans chaque morceau. Il laisse le chanteur finir sa phrase
   avant de sortir le morceau, quitte à partir jusqu'à 64 temps plus tôt pour
   tomber entre deux phrases. Si ça chante sans arrêt, la voix s'efface en
@@ -189,7 +192,8 @@ gardée. Le choix se fait dans **Préférences > Détection de battement**.
 
 ### L'IA qui repère les voix
 
-Pendant la même analyse, une deuxième petite IA note où ça chante ou rappe. Elle a
+Pendant la même analyse, MaZ Mix note aussi où il y a de la basse, et une deuxième
+petite IA note où ça chante ou rappe. Elle a
 appris en écoutant environ 120 morceaux de tous les styles, dont la voix avait été
 séparée par Spleeter, un outil libre de Deezer. Elle prend parfois un synthé pour
 une voix : dans ce cas, c'est la mélodie que MaZ Mix laisse finir.

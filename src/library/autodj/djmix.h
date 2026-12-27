@@ -50,6 +50,9 @@ struct Bar {
     std::array<double, 2> offbeatHits = {};
     /// Probability that somebody is singing, for each beat
     std::array<double, 4> vocals = {};
+    /// Level of the kick and the bass in dB, for each beat. 0 is typical for the
+    /// track. Other than low this ignores everything that is a bit higher.
+    std::array<double, 4> bass = {};
 };
 
 struct TrackInfo {
@@ -77,7 +80,7 @@ struct TrackInfo {
     mixxx::audio::FramePos end;
     /// All bars of the track. Empty if there are no beats.
     std::vector<Bar> bars;
-    /// Bar::vocals has been filled in
+    /// Bar::vocals and Bar::bass have been filled in
     bool hasVocals = false;
     /// Funk, disco, soul or hip-hop: not made for long mixes
     bool prefersShortMixes = false;
@@ -112,6 +115,9 @@ struct Plan {
     /// after the swap. This lets a singer finish the line.
     double handoverBegin = 0;
     double handoverEnd = 1;
+    /// When the bass changes over, in beats after the swap. Not 0 if there would
+    /// be a hole without any bass.
+    int bassSwap = 0;
     /// The outgoing track is singing after the swap
     bool isSinging = false;
     /// Both tracks are singing, only one of them may be heard
@@ -167,7 +173,8 @@ double matchCost(mixxx::Bpm fromBpm,
 /// complete waveform yet, and returns false.
 bool measureBars(const Track& track, std::vector<Bar>* pBars);
 
-/// Fills in where somebody sings. Returns false if that is not known.
+/// Fills in where somebody sings, and the bass. Returns false if that is not
+/// known.
 bool measureVocals(const Track& track, std::vector<Bar>* pBars);
 
 /// The bar where all instruments come in after a break at the beginning.

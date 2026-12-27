@@ -566,6 +566,74 @@ TEST(DjMixVocalsTest, MeasuresEachBeat) {
     }
 }
 
+TEST(DjMixVocalsTest, AlwaysHasBass) {
+    const auto setBass = [](djmix::TrackInfo* pInfo, int beginBeat, int endBeat, double level) {
+        for (int beat = beginBeat; beat < endBeat; ++beat) {
+            pInfo->bars[beat / 4].bass[beat % 4] = level;
+        }
+    };
+    const auto expectBass = [](const djmix::Plan& plan) {
+        for (double beat = -plan.leadBeats; beat <= plan.beats - plan.leadBeats; beat += 0.25) {
+            const auto out = outgoingAtBeat(plan, beat);
+            EXPECT_NEAR(1.0, out.low + incomingAtBeat(plan, beat).low, 1e-9) << beat;
+            if (out.low > 0.5) {
+                EXPECT_GT(out.volume, 0.9) << beat;
+            }
+        }
+    };
+    auto from = trackInfo(120, 200);
+    auto to = trackInfo(120, 200);
+    from.hasVocals = true;
+    to.hasVocals = true;
+    const auto usual = djmix::makePlan(from, to, 16, false, false);
+    ASSERT_EQ(16, usual.leadBeats);
+    ASSERT_EQ(32, usual.beats);
+    EXPECT_EQ(0, usual.bassSwap);
+    const int swap = static_cast<int>(std::lround(beatOf(usual.fromSwap, 120)));
+
+    // The bass of the new track comes two bars late
+    auto late = to;
+    setBass(&late, 0, 24, -20);
+    auto plan = djmix::makePlan(from, late, 16, false, false);
+    EXPECT_EQ(8, plan.bassSwap);
+    expectBass(plan);
+
+    // Nothing can be done if it doesn't come during the mix
+    setBass(&late, 0, 60, -20);
+    EXPECT_EQ(0, djmix::makePlan(from, late, 16, false, false).bassSwap);
+
+    // The old track loses its bass a bar early
+    setBass(&from, swap - 4, swap, -20);
+    plan = djmix::makePlan(from, to, 16, false, false);
+    EXPECT_EQ(-4, plan.bassSwap);
+    expectBass(plan);
+}
+
+TEST(DjMixVocalsTest, BassFollowsTheMelody) {
+    auto from = trackInfo(120, 200);
+    auto to = trackInfo(120, 200);
+    sing(&from, 0, 400);
+    // The new singer begins a bar before the swap
+    sing(&to, 12, 400);
+    const auto plan = djmix::makePlan(from, to, 16, false, false);
+    ASSERT_EQ(16, plan.leadBeats);
+    ASSERT_LT(plan.handoverEnd, -2);
+    EXPECT_EQ(-4, plan.bassSwap);
+}
+
+TEST(DjMixVocalsTest, StoresTheBass) {
+    const QByteArray values(20, static_cast<char>(255));
+    QByteArray bass(20, mixxx::Vocals::encodeBass(0.01));
+    bass[10] = mixxx::Vocals::encodeBass(0);
+    const auto pVocals = mixxx::Vocals::fromByteArray(
+            mixxx::Vocals(values, bass).toByteArray());
+    EXPECT_EQ(values, pVocals->values());
+    EXPECT_NEAR(1.0, pVocals->average(0, 4), 1e-9);
+    EXPECT_NEAR(0.01, pVocals->bassEnergy(0, 2), 0.001);
+    EXPECT_NEAR(0, pVocals->bassEnergy(2, 2.2), 1e-6);
+    EXPECT_NEAR(0.005, pVocals->bassEnergy(1.8, 2.2), 0.001);
+}
+
 TEST(DjMixLevelsTest, NeverTwoBassesOrVocals) {
     djmix::Plan plan;
     plan.style = djmix::Style::Beatmatched;

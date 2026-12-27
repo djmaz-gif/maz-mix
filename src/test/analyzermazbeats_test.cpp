@@ -183,6 +183,9 @@ TEST(AnalyzerMazBeatsTest, FindsBeatsOfDrums) {
     ASSERT_TRUE(pVocals);
     EXPECT_NEAR(40 * mixxx::Vocals::kValuesPerSecond, pVocals->values().size(), 1);
     EXPECT_LT(pVocals->average(0, 40), 0.3);
+    // The kick is much louder than the silence before it
+    ASSERT_TRUE(pVocals->hasBass());
+    EXPECT_GT(pVocals->bassEnergy(10, 20), 100 * pVocals->bassEnergy(0, 0.2));
 }
 
 TEST(AnalyzerMazBeatsTest, BelievesTheKickAfterBreak) {

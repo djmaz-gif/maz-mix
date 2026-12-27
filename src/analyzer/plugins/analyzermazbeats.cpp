@@ -1377,7 +1377,23 @@ mixxx::VocalsPointer AnalyzerMazBeats::getVocals() const {
     for (const float value : vocals) {
         values.append(static_cast<char>(static_cast<quint8>(std::lround(255 * value))));
     }
-    return std::make_shared<Vocals>(std::move(values));
+    // The bass at the same positions
+    constexpr double kStepSeconds = static_cast<double>(kEnvelopeStep) / BeatThis::kSampleRate;
+    QByteArray bass;
+    bass.reserve(values.size());
+    size_t next = 0;
+    for (qsizetype i = 1; i <= values.size(); ++i) {
+        double energy = 0;
+        int count = 0;
+        for (; next < m_bass.size() &&
+                next * kStepSeconds * Vocals::kValuesPerSecond < static_cast<double>(i);
+                ++next) {
+            energy += static_cast<double>(m_bass[next]) * m_bass[next];
+            ++count;
+        }
+        bass.append(Vocals::encodeBass(energy / std::max(1, count)));
+    }
+    return std::make_shared<Vocals>(std::move(values), std::move(bass));
 }
 
 mixxx::BeatsPointer AnalyzerMazBeats::makeBeats(const QString& subVersion) const {

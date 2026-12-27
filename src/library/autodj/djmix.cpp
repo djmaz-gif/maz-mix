@@ -94,6 +94,10 @@ constexpr int kMaxBeatsForVocals = 64;
 /// Length of the handover of the melody
 constexpr double kHandoverBeats = 4.0;
 
+/// The bass of a bar is missing if it is that much quieter than usual, in dB
+constexpr double kNormalBassVariation = 4.0;
+constexpr double kMaxMissingBass = 10.0;
+
 constexpr double kDefaultFadeSeconds = 8.0;
 constexpr double kMinFadeSeconds = 0.2;
 /// Keeps it short when the beats of both tracks don't match
@@ -224,6 +228,93 @@ class SungBeats {
   private:
     std::vector<bool> m_beats;
 };
+
+double decibels(double energy) {
+    return 10 * std::log10(energy + 1e-10);
+}
+
+double averageBass(const std::array<double, kBeatsPerBar>& bass) {
+    double energy = 0;
+    for (const double level : bass) {
+        energy += std::pow(10, level / 10) / kBeatsPerBar;
+    }
+    return decibels(energy);
+}
+
+/// How much of its bass a track lacks in the bars before and after a beat
+class MissingBass {
+  public:
+    MissingBass(const TrackInfo& track, const BeatCounter& beats, int origin)
+            : m_origin(origin) {
+        for (const Bar& bar : track.bars) {
+            const int first = beats.closestBeat(bar.position);
+            for (int i = 0; i < kBeatsPerBar; ++i) {
+                const int beat = first + i;
+                if (beat < 0) {
+                    continue;
+                }
+                if (beat >= static_cast<int>(m_levels.size())) {
+                    m_levels.resize(beat + 1, kMinDecibels);
+                }
+                m_levels[beat] = bar.bass[i];
+            }
+        }
+    }
+
+    /// 0 if the bass is there, otherwise dB, not more than kMaxMissingBass
+    double operator()(int beat) const {
+        std::array<double, kBeatsPerBar> levels;
+        for (int i = 0; i < kBeatsPerBar; ++i) {
+            const int index = m_origin + beat + i;
+            levels[i] = index >= 0 && index < static_cast<int>(m_levels.size())
+                    ? m_levels[index]
+                    : kMinDecibels;
+        }
+        return std::clamp(-averageBass(levels) - kNormalBassVariation, 0.0, kMaxMissingBass);
+    }
+
+  private:
+    const int m_origin;
+    std::vector<double> m_levels;
+};
+
+/// Finds the bar where the bass of the incoming track replaces the other one, so
+/// that there is always one of them. This is the swap whenever possible.
+///
+/// @param latest the last beat after the swap where it is possible
+int findBassSwap(const Plan& plan,
+        int lead,
+        int latest,
+        const MissingBass& fromBass,
+        const MissingBass& toBass) {
+    // The bass has to go with the melody of the same track
+    constexpr double kLeftBehindCost = 2;
+    constexpr double kDistanceCost = 1;
+    constexpr double kMinImprovement = 6;
+    // The intro of a club track has to stay below the old track
+    const int earliest = plan.isClubIntro ? 0 : -std::min(lead - kBeatsPerBar, kBeatsPerPhrase);
+    const auto cost = [&](int bassSwap) {
+        double sum = kDistanceCost * std::abs(bassSwap) / kBeatsPerBar;
+        for (int beat = std::min(earliest, 0); beat <= latest; beat += kBeatsPerBar) {
+            sum += beat < bassSwap ? fromBass(beat) : toBass(beat);
+        }
+        if (plan.handoverEnd < 0) {
+            sum += kLeftBehindCost *
+                    std::max(0.0, std::min(bassSwap, 0) - plan.handoverEnd);
+        }
+        return sum;
+    };
+    int best = 0;
+    double bestCost = cost(0) - kMinImprovement;
+    for (int beat = earliest; beat <= latest; beat += kBeatsPerBar) {
+        // There has to be a bass that takes over
+        if (beat != 0 && toBass(beat) <= kMaxMissingBass / 4 && cost(beat) <= bestCost) {
+            best = beat;
+            bestCost = cost(beat);
+        }
+    }
+    return best;
+}
 
 double seconds(const TrackInfo& track, double frames) {
     return frames / track.sampleRate / track.rateRatio;
@@ -561,6 +652,20 @@ bool measureVocals(const Track& track, std::vector<Bar>* pBars) {
         for (int beat = 0; beat < kBeatsPerBar; ++beat) {
             (*pBars)[i].vocals[beat] = pVocals->average(
                     begin + beat * beatSeconds, begin + (beat + 1) * beatSeconds);
+            if (pVocals->hasBass()) {
+                (*pBars)[i].bass[beat] = decibels(pVocals->bassEnergy(
+                        begin + beat * beatSeconds, begin + (beat + 1) * beatSeconds));
+            }
+        }
+    }
+    std::vector<double> levels;
+    for (const Bar& bar : *pBars) {
+        levels.push_back(averageBass(bar.bass));
+    }
+    const double typical = medianOf(levels);
+    for (Bar& bar : *pBars) {
+        for (double& level : bar.bass) {
+            level -= typical;
         }
     }
     return true;
@@ -1390,6 +1495,21 @@ Plan makePlan(const TrackInfo& from,
         }
     }
 
+    if (plan.style == Style::Beatmatched && from.hasVocals && to.hasVocals) {
+        // Stay longer if it is still missing at the end of the mix
+        const int maxBassSwap = now ? 0
+                : plan.isClubIntro  ? kMaxClubTailBeats
+                                    : kMaxTailBeats;
+        const int latest = std::max(tail, std::min(maxBassSwap + kBeatsPerBar, lastBeat - *swapBeat)) -
+                kBeatsPerBar;
+        plan.bassSwap = findBassSwap(plan,
+                lead,
+                latest / kBeatsPerBar * kBeatsPerBar,
+                MissingBass(from, fromBeats, *swapBeat),
+                MissingBass(to, toBeats, toBeat + lead));
+        tail = std::max(tail, plan.bassSwap + kBeatsPerBar);
+    }
+
     plan.beats = lead + tail;
     plan.leadBeats = lead;
     plan.toStart = toBeats.position(toBeat);
@@ -1415,6 +1535,7 @@ Levels incomingLevels(const Plan& plan, double progress, bool hasStems) {
         const double beat = progress * plan.beats - plan.leadBeats;
         const double lead = plan.leadBeats;
         const double swap = ramp(beat, 0.0, 1.0);
+        const double bass = ramp(beat, plan.bassSwap, plan.bassSwap + 1.0);
         const double handover = ramp(beat, plan.handoverBegin, plan.handoverEnd);
         if (plan.isClubIntro) {
             // Drums that become part of the old track, clearly audible after a
@@ -1423,13 +1544,13 @@ Levels incomingLevels(const Plan& plan, double progress, bool hasStems) {
             levels.volume = ramp(beat, -lead, -lead + 4.0) *
                     (0.8 + 0.2 * ramp(beat, -lead, -0.6 * lead));
             levels.mid = mid + (1.0 - mid) * (plan.voicesClash ? handover : swap);
-            levels.low = swap;
-            levels.stems[kStemBass] = swap;
+            levels.low = bass;
+            levels.stems[kStemBass] = bass;
             break;
         }
         levels.volume = ramp(beat, -lead, -lead + (plan.isBreak ? 1.0 : 4.0));
         if (hasStems) {
-            levels.stems[kStemBass] = swap;
+            levels.stems[kStemBass] = bass;
             if (plan.isBreak) {
                 levels.stems[kStemVocals] = ramp(beat, -lead + 2.0, -lead + 3.0);
             } else {
@@ -1438,7 +1559,7 @@ Levels incomingLevels(const Plan& plan, double progress, bool hasStems) {
                 levels.stems[kStemVocals] = std::max(0.0, 2 * handover - 1);
             }
         } else {
-            levels.low = swap;
+            levels.low = bass;
             if (plan.isBreak) {
                 levels.mid = 0.8 + 0.2 * swap;
             } else {
@@ -1466,21 +1587,24 @@ Levels outgoingLevels(const Plan& plan, double progress, bool hasStems) {
         const double lead = plan.leadBeats;
         const double tail = plan.beats - plan.leadBeats;
         const double swap = ramp(beat, 0.0, 1.0);
+        const double bass = ramp(beat, plan.bassSwap, plan.bassSwap + 1.0);
         const double handover = ramp(beat, plan.handoverBegin, plan.handoverEnd);
         levels.volume = 1.0 -
                 ramp(beat,
-                        std::min(std::max(0.25 * tail, plan.handoverBegin), 0.75 * tail),
+                        std::max<double>(plan.bassSwap,
+                                std::min(std::max(0.25 * tail, plan.handoverBegin),
+                                        0.75 * tail)),
                         tail);
         if (hasStems) {
             // The vocals are gone before those of the incoming track start
             levels.stems[kStemVocals] = 1.0 -
                     (plan.isBreak ? ramp(beat, -lead, -lead + 2.0)
                                   : std::min(1.0, 2 * handover));
-            levels.stems[kStemBass] = 1.0 - swap;
+            levels.stems[kStemBass] = 1.0 - bass;
             levels.stems[kStemDrums] = 1.0 - swap;
             levels.stems[kStemMelody] = 1.0 - ramp(beat, 0.0, 0.9 * tail);
         } else {
-            levels.low = 1.0 - swap;
+            levels.low = 1.0 - bass;
             if (plan.harmonic && !plan.isSinging && !plan.voicesClash) {
                 levels.mid = 1.0 - 0.7 * ramp(beat, 0.0, 0.5 * tail);
             } else {
