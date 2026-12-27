@@ -634,6 +634,9 @@ void BeatThis::addFrames() {
     while (m_samples.size() >= begin + kFftSize) {
         m_pNetwork->spectrum(&m_samples[begin], frame.data());
         m_spectrum.insert(m_spectrum.end(), frame.begin(), frame.end());
+        if (m_vocalDetector.isLoaded()) {
+            m_vocalDetector.addFrame(frame.data());
+        }
         ++m_frameCount;
         begin += kHop;
     }
@@ -657,6 +660,7 @@ void BeatThis::finish() {
         predict(start, std::min(kChunkFrames, m_frameCount + kBorderFrames - start));
     }
     collectPredictions();
+    m_vocalDetector.finish();
     m_spectrum.clear();
     m_samples.clear();
 }

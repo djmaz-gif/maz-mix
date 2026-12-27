@@ -19,7 +19,10 @@ namespace {
 /// Increase this if AnalyzerMazBeats has learned something new, to analyze all
 /// tracks again. Tracks with BPM lock are not touched.
 const QString kMazBeatsRevisionKey = QStringLiteral("maz_revision");
-const QString kMazBeatsRevision = QStringLiteral("3");
+const QString kMazBeatsRevision = QStringLiteral("4");
+
+/// The same for the vocals
+const QString kVocalsVersion = QStringLiteral("Vocals-1");
 
 } // namespace
 
@@ -40,15 +43,21 @@ mixxx::AnalyzerPluginInfo AnalyzerBeats::defaultPlugin() {
     return plugins.at(0);
 }
 
-AnalyzerBeats::AnalyzerBeats(UserSettingsPointer pConfig, bool enforceBpmDetection)
+AnalyzerBeats::AnalyzerBeats(UserSettingsPointer pConfig,
+        const QSqlDatabase& dbConnection,
+        bool enforceBpmDetection)
         : m_bpmSettings(pConfig),
           m_enforceBpmDetection(enforceBpmDetection),
+          m_analysisDao(pConfig),
+          m_storeBeats(false),
+          m_storeVocals(false),
           m_bPreferencesReanalyzeOldBpm(false),
           m_bPreferencesReanalyzeImported(false),
           m_bPreferencesFixedTempo(true),
           m_bPreferencesFastAnalysis(false),
           m_maxFramesToProcess(0),
           m_currentFrame(0) {
+    m_analysisDao.initialize(dbConnection);
 }
 
 bool AnalyzerBeats::initialize(const AnalyzerTrack& track,
@@ -63,12 +72,6 @@ bool AnalyzerBeats::initialize(const AnalyzerTrack& track,
             m_enforceBpmDetection || m_bpmSettings.getBpmDetectionEnabled();
     if (!bPreferencesBeatDetectionEnabled) {
         qDebug() << "Beat calculation is deactivated";
-        return false;
-    }
-
-    bool bpmLock = track.getTrack()->isBpmLocked();
-    if (bpmLock) {
-        qDebug() << "Track is BpmLocked: Beat calculation will not start";
         return false;
     }
 
@@ -110,7 +113,10 @@ bool AnalyzerBeats::initialize(const AnalyzerTrack& track,
     m_currentFrame = 0;
 
     // if we can load a stored track don't reanalyze it
-    bool bShouldAnalyze = shouldAnalyze(track.getTrack());
+    m_storeBeats = shouldAnalyze(track.getTrack());
+    m_storeVocals = m_pluginId == mixxx::AnalyzerMazBeats::pluginInfo().id() &&
+            !m_bPreferencesFastAnalysis && !loadVocals(track.getTrack());
+    bool bShouldAnalyze = m_storeBeats || m_storeVocals;
 
     DEBUG_ASSERT(!m_pPlugin);
     if (bShouldAnalyze) {
@@ -139,6 +145,42 @@ bool AnalyzerBeats::initialize(const AnalyzerTrack& track,
         }
     }
     return bShouldAnalyze;
+}
+
+bool AnalyzerBeats::loadVocals(TrackPointer pTrack) {
+    if (pTrack->getVocals()) {
+        return true;
+    }
+    const auto analyses = m_analysisDao.getAnalysesForTrackByType(
+            pTrack->getId(), AnalysisDao::TYPE_VOCALS);
+    for (const AnalysisDao::AnalysisInfo& analysis : analyses) {
+        if (analysis.version == kVocalsVersion && !analysis.data.isEmpty()) {
+            pTrack->setVocals(std::make_shared<mixxx::Vocals>(analysis.data));
+            return true;
+        }
+    }
+    return false;
+}
+
+void AnalyzerBeats::saveVocals(TrackPointer pTrack) {
+    const mixxx::VocalsPointer pVocals = m_pPlugin->getVocals();
+    if (!pVocals) {
+        return;
+    }
+    pTrack->setVocals(pVocals);
+    AnalysisDao::AnalysisInfo analysis;
+    const auto analyses = m_analysisDao.getAnalysesForTrackByType(
+            pTrack->getId(), AnalysisDao::TYPE_VOCALS);
+    if (!analyses.isEmpty()) {
+        // An outdated one
+        analysis.analysisId = analyses.first().analysisId;
+    }
+    analysis.trackId = pTrack->getId();
+    analysis.type = AnalysisDao::TYPE_VOCALS;
+    analysis.description = kVocalsVersion;
+    analysis.version = kVocalsVersion;
+    analysis.data = pVocals->values();
+    m_analysisDao.saveAnalysis(&analysis);
 }
 
 bool AnalyzerBeats::shouldAnalyze(TrackPointer pTrack) const {
@@ -280,7 +322,14 @@ void AnalyzerBeats::storeResults(TrackPointer pTrack) {
         return;
     }
 
-    if (!m_pPlugin->finalize()) {
+    const bool hasBeats = m_pPlugin->finalize();
+    if (m_storeVocals) {
+        saveVocals(pTrack);
+    }
+    if (!m_storeBeats) {
+        return;
+    }
+    if (!hasBeats) {
         qWarning() << "Beat/BPM analysis failed";
         return;
     }

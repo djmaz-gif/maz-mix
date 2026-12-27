@@ -153,6 +153,7 @@ class DeckAttributes : public QObject {
     BaseTrackPlayer* m_pPlayer;
     QMetaObject::Connection m_beatsConnection;
     QMetaObject::Connection m_waveformConnection;
+    QMetaObject::Connection m_vocalsConnection;
 };
 
 class AutoDJProcessor : public QObject {

@@ -178,6 +178,11 @@ TEST(AnalyzerMazBeatsTest, FindsBeatsOfDrums) {
                                 .value() /
             kRate;
     EXPECT_NEAR(kFirstBeat + 32 * 60 / kBpm, beat, 0.015);
+    // Nobody is singing
+    const auto pVocals = analyzer.getVocals();
+    ASSERT_TRUE(pVocals);
+    EXPECT_NEAR(40 * mixxx::Vocals::kValuesPerSecond, pVocals->values().size(), 1);
+    EXPECT_LT(pVocals->average(0, 40), 0.3);
 }
 
 TEST(AnalyzerMazBeatsTest, BelievesTheKickAfterBreak) {
@@ -246,4 +251,25 @@ TEST(AnalyzerMazBeatsTest, DoesNotRoundTempoOfVinylRip) {
     for (int i = 0; i < 900; ++i) {
         EXPECT_NEAR(beats[i], result.beats[i], 0.006);
     }
+}
+
+TEST(AnalyzerMazBeatsTest, FollowsTempoChangeForDjs) {
+    // Like "Transition 125-100 BPM"
+    std::vector<double> beats;
+    std::vector<int> bars;
+    double position = 0.3;
+    for (int i = 0; i < 400; ++i) {
+        beats.push_back(position);
+        position += 60.0 / (i < 128 ? 125 : 100);
+        if (i % 4 == 0) {
+            bars.push_back(i);
+        }
+    }
+    const auto result = track(predictions(beats, bars));
+    EXPECT_FALSE(result.constantTempo);
+    ASSERT_EQ(beats.size(), result.beats.size());
+    for (size_t i = 0; i < beats.size(); ++i) {
+        EXPECT_NEAR(beats[i], result.beats[i], 0.03) << i;
+    }
+    EXPECT_EQ(bars, result.bars);
 }

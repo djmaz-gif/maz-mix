@@ -142,13 +142,21 @@ défaut) et active l'Auto DJ. Pour chaque enchaînement, MaZ Mix :
   changement de basse sur le « 1 » d'une phrase ;
 - si la basse arrive plus tard que la batterie, le lance aussi à l'avance, pour
   que la basse arrive pile au changement ;
+- repère où ça chante dans chaque morceau. Il laisse le chanteur finir sa phrase
+  avant de sortir le morceau, quitte à partir jusqu'à 64 temps plus tôt pour
+  tomber entre deux phrases. Si ça chante sans arrêt, la voix s'efface en
+  douceur ;
+- évite deux voix en même temps. Quand les deux morceaux chantent tout du long
+  (rap, dancehall, R&B), il passe d'une phrase à l'autre en une mesure ;
 - mélange longtemps les morceaux dont les clés vont ensemble. Si elles se
-  heurtent, le passage est court et les mélodies ne se superposent presque pas ;
+  heurtent, les deux mélodies se croisent en quelques temps sans rester
+  superposées ;
 - termine le mix avant que le morceau en cours ne baisse de lui-même ;
 - échange les basses à l'EQ ou avec les stems. Avec un fichier stems, fait
   sortir la voix avant que l'autre n'entre ;
 - si les tempos sont trop éloignés, lance le morceau suivant d'un coup, là où
-  tous les instruments sont là, et coupe le précédent en 4 temps ;
+  tous les instruments sont là, et coupe le précédent en 4 temps, si possible à
+  la fin d'une phrase chantée ;
 - sans grille de temps, fait un fondu simple.
 
 En dehors des intros de musique électronique, la durée est arrondie à 8, 16, 32
@@ -167,14 +175,22 @@ est recalculé pour partir sur la mesure suivante.
 MaZ Mix analyse chaque morceau avec **Beat This!**, une IA libre de l'université
 de Linz (licence MIT). Elle suit un batteur dont le tempo bouge et trouve le
 premier temps de chaque mesure. Pour un morceau fait à la machine, MaZ Mix garde
-un seul tempo du début à la fin, même pendant les breaks sans batterie. Tout se
-passe sur ton ordinateur. L'analyse prend
+un seul tempo du début à la fin, même pendant les breaks sans batterie. Les
+versions pour DJ qui changent de tempo en route (« Transition 125-100 BPM ») ont
+une grille pour chaque partie. Tout se passe sur ton ordinateur. L'analyse prend
 de 10 à 30 secondes par morceau, au chargement : pour tout préparer d'avance,
 sélectionne tes morceaux dans **Analyser** et lance l'analyse.
 
 Les morceaux déjà analysés par une ancienne version sont analysés à nouveau, sauf
 ceux dont le BPM est verrouillé (cadenas). Une grille écrite par MaZ Tri est
 gardée. Le choix se fait dans **Préférences > Détection de battement**.
+
+### L'IA qui repère les voix
+
+Pendant la même analyse, une deuxième petite IA note où ça chante ou rappe. Elle a
+appris en écoutant environ 120 morceaux de tous les styles, dont la voix avait été
+séparée par Spleeter, un outil libre de Deezer. Elle prend parfois un synthé pour
+une voix : dans ce cas, c'est la mélodie que MaZ Mix laisse finir.
 
 ### Le Cue sur le premier kick
 

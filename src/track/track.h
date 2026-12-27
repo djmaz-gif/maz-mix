@@ -17,6 +17,7 @@
 #endif
 #include "track/track_decl.h"
 #include "track/trackrecord.h"
+#include "track/vocals.h"
 #include "util/color/predefinedcolorpalettes.h"
 #include "util/compatibility/qmutex.h"
 #include "util/fileaccess.h"
@@ -293,6 +294,10 @@ class Track : public QObject {
     /// any metadata in file tags. Otherwise just the title (even if it is empty).
     QString getTitleInfo() const;
 
+    /// nullptr if the vocals have not been analyzed, or not loaded yet
+    mixxx::VocalsPointer getVocals() const;
+    void setVocals(mixxx::VocalsPointer pVocals);
+
     const ConstWaveformPointer& getWaveform() const;
     void setWaveform(ConstWaveformPointer pWaveform);
 
@@ -483,6 +488,7 @@ class Track : public QObject {
     void infoChanged();
 
     void waveformUpdated();
+    void vocalsUpdated();
     void waveformSummaryUpdated();
     void coverArtUpdated();
     void beatsUpdated();
@@ -628,6 +634,7 @@ class Track : public QObject {
 
     // Visual waveform data
     ConstWaveformPointer m_waveform;
+    mixxx::VocalsPointer m_pVocals;
     ConstWaveformPointer m_waveformSummary;
 
     mixxx::BeatsImporterPointer m_pBeatsImporterPending;

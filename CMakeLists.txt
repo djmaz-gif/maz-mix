@@ -1247,6 +1247,7 @@ add_library(
   src/analyzer/plugins/analyzerqueenmarybeats.cpp
   src/analyzer/plugins/analyzerqueenmarykey.cpp
   src/analyzer/beatthis.cpp
+  src/analyzer/vocaldetector.cpp
   src/analyzer/plugins/analyzermazbeats.cpp
   src/analyzer/plugins/analyzersoundtouchbeats.cpp
   src/analyzer/plugins/buffering_utils.cpp

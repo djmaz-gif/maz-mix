@@ -28,6 +28,7 @@
 #include "test/signalpathtest.h"
 #include "track/beats.h"
 #include "track/track.h"
+#include "track/vocals.h"
 #include "util/db/dbconnectionpooled.h"
 #include "util/db/dbconnectionpooler.h"
 
@@ -431,6 +432,137 @@ TEST(DjMixPlanTest, ValidForAnyPosition) {
                 }
             }
         }
+    }
+}
+
+namespace {
+
+void sing(djmix::TrackInfo* pInfo, int beginBeat, int endBeat) {
+    pInfo->hasVocals = true;
+    const int end = std::min(endBeat, 4 * static_cast<int>(pInfo->bars.size()));
+    for (int beat = beginBeat; beat < end; ++beat) {
+        pInfo->bars[beat / 4].vocals[beat % 4] = 1.0;
+    }
+}
+
+djmix::Levels outgoingAtBeat(const djmix::Plan& plan, double beat) {
+    return djmix::outgoingLevels(plan, (plan.leadBeats + beat) / plan.beats, false);
+}
+
+djmix::Levels incomingAtBeat(const djmix::Plan& plan, double beat) {
+    return djmix::incomingLevels(plan, (plan.leadBeats + beat) / plan.beats, false);
+}
+
+} // namespace
+
+TEST(DjMixVocalsTest, LetsTheSingerFinish) {
+    // Without vocals the swap is 16 beats before the end
+    auto from = trackInfo(120, 200);
+    const auto to = trackInfo(120, 200);
+    const int usual = static_cast<int>(std::lround(
+            beatOf(djmix::makePlan(from, to, 16, false, false).fromSwap, 120)));
+    // The last line ends 6 beats after it
+    sing(&from, 0, usual + 6);
+    auto plan = djmix::makePlan(from, to, 16, false, false);
+    ASSERT_EQ(djmix::Style::Beatmatched, plan.style);
+    EXPECT_TRUE(plan.isSinging);
+    const double voiceEnd = usual + 6 - beatOf(plan.fromSwap, 120);
+    ASSERT_NEAR(6, voiceEnd, 0.01);
+    EXPECT_GT(outgoingAtBeat(plan, voiceEnd - 1.5).mid, 0.9);
+    EXPECT_GT(outgoingAtBeat(plan, voiceEnd - 1.5).volume, 0.8);
+    EXPECT_LT(outgoingAtBeat(plan, voiceEnd + 2).mid, 0.2);
+}
+
+TEST(DjMixVocalsTest, LeavesBetweenTwoLines) {
+    auto from = trackInfo(120, 200); // 400 beats
+    const auto to = trackInfo(120, 200);
+    // Singing until the end, with a pause 32 beats before the usual place
+    const int usual = static_cast<int>(std::lround(
+            beatOf(djmix::makePlan(from, to, 10, false, false).fromSwap, 120)));
+    sing(&from, 0, usual - 32);
+    sing(&from, usual - 16, 400);
+    const auto plan = djmix::makePlan(from, to, 10, false, false);
+    EXPECT_NEAR(usual - 32, beatOf(plan.fromSwap, 120), 0.01);
+
+    // The same without matching tempos
+    const auto cut = djmix::makePlan(from, trackInfo(95, 200), 10, false, false);
+    ASSERT_EQ(djmix::Style::Cut, cut.style);
+    const double swap = beatOf(cut.fromSwap, 120);
+    EXPECT_GE(swap, usual - 32 - 0.01);
+    EXPECT_LT(swap, usual - 16);
+}
+
+TEST(DjMixVocalsTest, FadesEndlessSingingSlowly) {
+    auto from = trackInfo(120, 200);
+    auto to = trackInfo(120, 200);
+    from.key = mixxx::track::io::key::C_MAJOR;
+    to.key = mixxx::track::io::key::F_SHARP_MAJOR;
+    sing(&from, 0, 400);
+    const auto plan = djmix::makePlan(from, to, 16, false, false);
+    ASSERT_FALSE(plan.harmonic);
+    double previous = 1.0;
+    for (double beat = -plan.leadBeats; beat <= plan.beats - plan.leadBeats; ++beat) {
+        const auto levels = outgoingAtBeat(plan, beat);
+        const double voice = levels.volume * levels.mid;
+        EXPECT_GT(voice, previous - 0.25) << beat;
+        previous = voice;
+        // Clashing melodies are not heard together
+        EXPECT_LT(incomingAtBeat(plan, beat).mid + levels.mid, 1.25) << beat;
+    }
+    EXPECT_NEAR(0, previous, 1e-6);
+}
+
+TEST(DjMixVocalsTest, OnlyOneVoice) {
+    auto from = trackInfo(120, 200);
+    auto to = trackInfo(120, 200);
+    sing(&from, 0, 400);
+    sing(&to, 16, 400);
+    const auto plan = djmix::makePlan(from, to, 16, false, false);
+    EXPECT_TRUE(plan.voicesClash);
+    EXPECT_EQ(16, plan.leadBeats);
+    const double newVoice = 16 - (beatOf(plan.toStart, 120) + plan.leadBeats);
+    EXPECT_LT(outgoingAtBeat(plan, newVoice).mid, 0.2);
+    EXPECT_GT(incomingAtBeat(plan, newVoice).mid, 0.9);
+}
+
+TEST(DjMixVocalsTest, GoesFromLineToLine) {
+    auto from = trackInfo(95, 200);
+    auto to = trackInfo(95, 200);
+    // Rap from the first beat to the last
+    sing(&from, 0, 400);
+    sing(&to, 0, 400);
+    const auto plan = djmix::makePlan(from, to, 10, false, false);
+    EXPECT_EQ(4, plan.leadBeats);
+    EXPECT_NEAR(0, plan.toStart.value(), 1);
+    // The new track starts with a phrase, then it only takes a bar
+    EXPECT_NEAR(0, std::remainder(beatOf(plan.fromBegin, 95), 16), 0.01);
+    EXPECT_GT(outgoingAtBeat(plan, -4).mid, 0.9);
+    EXPECT_LT(outgoingAtBeat(plan, 0).mid, 0.2);
+    EXPECT_GT(incomingAtBeat(plan, 0).mid, 0.9);
+
+    // The plan stays the same after the track has been moved to its start
+    to.position = plan.toStart;
+    EXPECT_EQ(plan.fromSwap, djmix::makePlan(from, to, 10, false, true).fromSwap);
+}
+
+TEST(DjMixVocalsTest, MeasuresEachBeat) {
+    const auto pTrack = Track::newTemporary();
+    pTrack->setAudioProperties(mixxx::audio::ChannelCount::stereo(),
+            kSampleRate,
+            mixxx::audio::Bitrate(),
+            mixxx::Duration::fromSeconds(60));
+    auto info = trackInfo(120, 60);
+    EXPECT_FALSE(djmix::measureVocals(*pTrack, &info.bars));
+    // Seconds 10 to 20
+    QByteArray values(60 * mixxx::Vocals::kValuesPerSecond, '\0');
+    std::fill_n(values.begin() + 50, 50, static_cast<char>(255));
+    pTrack->setVocals(std::make_shared<mixxx::Vocals>(values));
+    ASSERT_TRUE(djmix::measureVocals(*pTrack, &info.bars));
+    for (int beat = 0; beat < 120; ++beat) {
+        EXPECT_NEAR(beat >= 20 && beat < 40 ? 1.0 : 0.0,
+                info.bars[beat / 4].vocals[beat % 4],
+                0.01)
+                << beat;
     }
 }
 

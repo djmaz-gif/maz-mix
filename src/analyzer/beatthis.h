@@ -6,6 +6,8 @@
 #include <memory>
 #include <vector>
 
+#include "analyzer/vocaldetector.h"
+
 namespace mixxx {
 
 /// Finds the beats and the first beats of bars ("downbeats") of a track with
@@ -24,6 +26,10 @@ class BeatThis {
 
     /// Returns false if the weights could not be loaded.
     bool load(const QByteArray& weights);
+    /// Optional, to find the vocals as well
+    bool loadVocals(const QByteArray& weights) {
+        return m_vocalDetector.load(weights);
+    }
 
     /// Mono, kSampleRate
     void process(const float* pSamples, int count);
@@ -36,6 +42,11 @@ class BeatThis {
     }
     const std::vector<float>& downbeats() const {
         return m_downbeats;
+    }
+    /// Probabilities, one per VocalDetector::kFramesPerValue frames. Empty
+    /// without loadVocals().
+    const std::vector<float>& vocals() const {
+        return m_vocalDetector.vocals();
     }
 
   private:
@@ -63,6 +74,7 @@ class BeatThis {
     int m_frameCount;
     int m_nextChunk;
     std::vector<Prediction> m_predictions;
+    VocalDetector m_vocalDetector;
     std::atomic<bool> m_canceled;
     std::vector<float> m_beats;
     std::vector<float> m_downbeats;

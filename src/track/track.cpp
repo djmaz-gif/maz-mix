@@ -930,6 +930,19 @@ QString Track::getURL() const {
     return m_record.getUrl();
 }
 
+mixxx::VocalsPointer Track::getVocals() const {
+    const auto locked = lockMutex(&m_qMutex);
+    return m_pVocals;
+}
+
+void Track::setVocals(mixxx::VocalsPointer pVocals) {
+    {
+        const auto locked = lockMutex(&m_qMutex);
+        m_pVocals = std::move(pVocals);
+    }
+    emit vocalsUpdated();
+}
+
 const ConstWaveformPointer& Track::getWaveform() const {
     return m_waveform;
 }

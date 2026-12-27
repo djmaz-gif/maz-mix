@@ -6,6 +6,7 @@
 #include "track/beats.h"
 #include "track/bpm.h"
 #include "track/keys.h"
+#include "track/vocals.h"
 #include "util/types.h"
 
 namespace mixxx {
@@ -75,6 +76,10 @@ class AnalyzerBeatsPlugin : public AnalyzerPlugin {
     }
     virtual QVector<mixxx::audio::FramePos> getBeats() const {
         return {};
+    }
+    /// Where somebody sings, nullptr if the plugin doesn't know that
+    virtual mixxx::VocalsPointer getVocals() const {
+        return nullptr;
     }
     /// Analyzers which know more than the positions of the beats return the
     /// final result here.

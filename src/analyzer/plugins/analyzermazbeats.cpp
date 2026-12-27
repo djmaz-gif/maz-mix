@@ -6,6 +6,7 @@
 #include <cmath>
 #include <functional>
 #include <numeric>
+#include <optional>
 
 #include "analyzer/constants.h"
 #include "util/assert.h"
@@ -16,6 +17,7 @@ namespace mixxx {
 namespace {
 
 const QString kWeightsPath = QStringLiteral(":/analyzer/beatthis-small.bin");
+const QString kVocalWeightsPath = QStringLiteral(":/analyzer/vocals.bin");
 
 constexpr int kEnvelopeStep = 64;
 /// Keeps the frequencies below about 100 Hz
@@ -67,6 +69,13 @@ constexpr double kMaxIntegerTempoDrift = 0.015;
 constexpr int kMinPartsAfterShift = 4;
 /// The network is sure where the bars begin if it agrees that often
 constexpr double kSureDownbeats = 0.8;
+
+/// Versions made for DJs may lead from one tempo to another. Each of both must go
+/// on for a while, and the change must be clear.
+constexpr int kMinTempoBeats = 32;
+constexpr double kMinTempoJump = 0.06;
+constexpr double kSameTempoTolerance = 0.02;
+constexpr double kMinSameTempo = 0.8;
 
 double median(std::vector<double> values) {
     DEBUG_ASSERT(!values.empty());
@@ -949,9 +958,51 @@ NumberedBeats countMachineBeats(const std::vector<Grid>& grids,
     return result;
 }
 
-} // namespace
+/// The time where the track jumps to another tempo
+std::optional<double> findTempoJump(const std::vector<double>& peaks) {
+    // One beat is too short for an exact tempo
+    std::vector<double> lengths;
+    for (size_t i = kBeatsPerBar; i < peaks.size(); ++i) {
+        lengths.push_back(peaks[i] - peaks[i - kBeatsPerBar]);
+    }
+    const int count = static_cast<int>(lengths.size());
+    const auto countSame = [&lengths](int begin, int end, double length) {
+        return static_cast<int>(std::count_if(lengths.begin() + begin,
+                lengths.begin() + end,
+                [length](double value) {
+                    return std::abs(value / length - 1) < kSameTempoTolerance;
+                }));
+    };
+    std::optional<double> jump;
+    int best = 0;
+    for (int i = kMinTempoBeats; i + kMinTempoBeats <= count; ++i) {
+        const double before = median({lengths.begin(), lengths.begin() + i});
+        const double after = median({lengths.begin() + i, lengths.end()});
+        const double ratio = std::max(before, after) / std::min(before, after);
+        // The network may count half or twice as fast in some parts
+        if (ratio < 1 + kMinTempoJump || ratio > 1.45) {
+            continue;
+        }
+        const int sameBefore = countSame(0, i, before);
+        const int sameAfter = countSame(i, count, after);
+        if (sameBefore < kMinSameTempo * i || sameAfter < kMinSameTempo * (count - i) ||
+                sameBefore + sameAfter <= best) {
+            continue;
+        }
+        best = sameBefore + sameAfter;
+        // Some of these bars belong to both tempos
+        int beat = i;
+        while (beat + 1 < static_cast<int>(peaks.size()) &&
+                std::abs((peaks[beat + 1] - peaks[beat]) * kBeatsPerBar / after - 1) >
+                        std::abs((peaks[beat + 1] - peaks[beat]) * kBeatsPerBar / before - 1)) {
+            ++beat;
+        }
+        jump = peaks[beat] - after / kBeatsPerBar / 4;
+    }
+    return jump;
+}
 
-TrackedBeats trackBeats(const std::vector<float>& beatLogits,
+TrackedBeats trackPart(const std::vector<float>& beatLogits,
         const std::vector<float>& downbeatLogits,
         const std::vector<float>& envelope,
         const std::vector<float>& bass,
@@ -1030,6 +1081,58 @@ TrackedBeats trackBeats(const std::vector<float>& beatLogits,
     return result;
 }
 
+} // namespace
+
+TrackedBeats trackBeats(const std::vector<float>& beatLogits,
+        const std::vector<float>& downbeatLogits,
+        const std::vector<float>& envelope,
+        const std::vector<float>& bass,
+        double envelopeStep) {
+    const std::optional<double> jump = findTempoJump(findPeaks(beatLogits));
+    if (!jump) {
+        return trackPart(beatLogits, downbeatLogits, envelope, bass, envelopeStep);
+    }
+    const auto frame = static_cast<ptrdiff_t>(*jump * BeatThis::kFps);
+    const double begin = static_cast<double>(frame) / BeatThis::kFps;
+    const auto step = static_cast<ptrdiff_t>(std::llround(begin / envelopeStep));
+    const auto split = [](const std::vector<float>& values, ptrdiff_t position) {
+        const auto middle = values.begin() +
+                std::min(position, static_cast<ptrdiff_t>(values.size()));
+        return std::pair(std::vector<float>(values.begin(), middle),
+                std::vector<float>(middle, values.end()));
+    };
+    const auto [beatsBefore, beatsAfter] = split(beatLogits, frame);
+    const auto [downbeatsBefore, downbeatsAfter] = split(downbeatLogits, frame);
+    const auto [envelopeBefore, envelopeAfter] = split(envelope, step);
+    const auto [bassBefore, bassAfter] = split(bass, step);
+    TrackedBeats result = trackPart(
+            beatsBefore, downbeatsBefore, envelopeBefore, bassBefore, envelopeStep);
+    const TrackedBeats after = trackPart(
+            beatsAfter, downbeatsAfter, envelopeAfter, bassAfter, envelopeStep);
+    if (result.bars.empty() || after.bars.empty()) {
+        return trackPart(beatLogits, downbeatLogits, envelope, bass, envelopeStep);
+    }
+    // The last bar before the change ends with the first one after it
+    const double firstAfter = begin + after.beats[after.bars.front()];
+    while (!result.beats.empty() &&
+            result.beats.back() > firstAfter - 2 * kMinBeatSeconds) {
+        result.beats.pop_back();
+    }
+    while (!result.bars.empty() &&
+            result.bars.back() >= static_cast<int>(result.beats.size())) {
+        result.bars.pop_back();
+    }
+    const int offset = static_cast<int>(result.beats.size()) - after.bars.front();
+    for (size_t i = after.bars.front(); i < after.beats.size(); ++i) {
+        result.beats.push_back(begin + after.beats[i]);
+    }
+    for (const int bar : after.bars) {
+        result.bars.push_back(bar + offset);
+    }
+    result.constantTempo = false;
+    return result;
+}
+
 bool AnalyzerMazBeats::initialize(mixxx::audio::SampleRate sampleRate) {
     if (!sampleRate.isValid()) {
         return false;
@@ -1038,6 +1141,11 @@ bool AnalyzerMazBeats::initialize(mixxx::audio::SampleRate sampleRate) {
     if (!weights.open(QIODevice::ReadOnly) || !m_network.load(weights.readAll())) {
         qWarning() << "AnalyzerMazBeats: could not load" << kWeightsPath;
         return false;
+    }
+    QFile vocalWeights(kVocalWeightsPath);
+    if (!vocalWeights.open(QIODevice::ReadOnly) ||
+            !m_network.loadVocals(vocalWeights.readAll())) {
+        qWarning() << "AnalyzerMazBeats: could not load" << kVocalWeightsPath;
     }
     m_sampleRate = sampleRate;
 
@@ -1145,6 +1253,20 @@ QVector<mixxx::audio::FramePos> AnalyzerMazBeats::getBeats() const {
         beats.append(mixxx::audio::FramePos(beat * m_sampleRate));
     }
     return beats;
+}
+
+mixxx::VocalsPointer AnalyzerMazBeats::getVocals() const {
+    static_assert(BeatThis::kFps / VocalDetector::kFramesPerValue == Vocals::kValuesPerSecond);
+    const std::vector<float>& vocals = m_network.vocals();
+    if (vocals.empty()) {
+        return nullptr;
+    }
+    QByteArray values;
+    values.reserve(static_cast<qsizetype>(vocals.size()));
+    for (const float value : vocals) {
+        values.append(static_cast<char>(static_cast<quint8>(std::lround(255 * value))));
+    }
+    return std::make_shared<Vocals>(std::move(values));
 }
 
 mixxx::BeatsPointer AnalyzerMazBeats::makeBeats(const QString& subVersion) const {

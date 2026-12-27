@@ -48,6 +48,8 @@ struct Bar {
     /// Loudest hit between the beats, in the first and second half of the bar.
     /// 1.0 is a typical kick or snare of the track.
     std::array<double, 2> offbeatHits = {};
+    /// Probability that somebody is singing, for each beat
+    std::array<double, 4> vocals = {};
 };
 
 struct TrackInfo {
@@ -75,6 +77,8 @@ struct TrackInfo {
     mixxx::audio::FramePos end;
     /// All bars of the track. Empty if there are no beats.
     std::vector<Bar> bars;
+    /// Bar::vocals has been filled in
+    bool hasVocals = false;
     /// Funk, disco, soul or hip-hop: not made for long mixes
     bool prefersShortMixes = false;
 };
@@ -103,6 +107,15 @@ struct Plan {
     mixxx::audio::FramePos fromTempoBegin;
     /// Rate ratio of the incoming track, only valid for Style::Beatmatched
     double toRateRatio = 1.0;
+
+    /// When the melody and the voice of the incoming track take over, in beats
+    /// after the swap. This lets a singer finish the line.
+    double handoverBegin = 0;
+    double handoverEnd = 1;
+    /// The outgoing track is singing after the swap
+    bool isSinging = false;
+    /// Both tracks are singing, only one of them may be heard
+    bool voicesClash = false;
 
     /// 0 at fromBegin, 1 at fromEnd
     double progressAt(mixxx::audio::FramePos position) const;
@@ -153,6 +166,9 @@ double matchCost(mixxx::Bpm fromBpm,
 /// Fills in the loudness and drums of all bars. Does nothing if there is no
 /// complete waveform yet, and returns false.
 bool measureBars(const Track& track, std::vector<Bar>* pBars);
+
+/// Fills in where somebody sings. Returns false if that is not known.
+bool measureVocals(const Track& track, std::vector<Bar>* pBars);
 
 /// The bar where all instruments come in after a break at the beginning.
 /// Returns nullopt if the track starts without a break.

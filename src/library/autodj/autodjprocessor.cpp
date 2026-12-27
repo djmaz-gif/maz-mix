@@ -136,6 +136,7 @@ void DeckAttributes::slotOutroEndPositionChanged(double v) {
 void DeckAttributes::slotTrackLoaded(TrackPointer pTrack) {
     disconnect(m_beatsConnection);
     disconnect(m_waveformConnection);
+    disconnect(m_vocalsConnection);
     if (pTrack) {
         m_beatsConnection = connect(pTrack.get(),
                 &Track::beatsUpdated,
@@ -143,6 +144,10 @@ void DeckAttributes::slotTrackLoaded(TrackPointer pTrack) {
                 &DeckAttributes::slotTrackAnalyzed);
         m_waveformConnection = connect(pTrack.get(),
                 &Track::waveformUpdated,
+                this,
+                &DeckAttributes::slotTrackAnalyzed);
+        m_vocalsConnection = connect(pTrack.get(),
+                &Track::vocalsUpdated,
                 this,
                 &DeckAttributes::slotTrackAnalyzed);
     }
@@ -1914,6 +1919,7 @@ djmix::TrackInfo AutoDJProcessor::djMixTrackInfo(DeckAttributes* pDeck) const {
                 info.downbeat.isValid() ? info.downbeat : info.start,
                 info.trackEnd);
         djmix::measureBars(*pTrack, &info.bars);
+        info.hasVocals = djmix::measureVocals(*pTrack, &info.bars);
     }
     if (pTrack) {
         info.prefersShortMixes = djmix::isShortMixGenre(

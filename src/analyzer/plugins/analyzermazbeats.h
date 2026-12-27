@@ -41,6 +41,8 @@ class AnalyzerMazBeats : public AnalyzerBeatsPlugin {
 
     mixxx::BeatsPointer makeBeats(const QString& subVersion) const override;
 
+    mixxx::VocalsPointer getVocals() const override;
+
   private:
     void resample();
     void addEnvelope(const std::vector<float>& samples);
