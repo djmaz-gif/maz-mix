@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <functional>
 #include <numeric>
 
 #include "analyzer/constants.h"
@@ -44,6 +45,28 @@ constexpr double kMinKickLevel = 0.3;
 /// The number of downbeats at an unexpected place that are needed to accept
 /// that a bar was shorter or longer than 4 beats
 constexpr double kBarChangePenalty = 6;
+
+/// Music made with a machine or computer: the tempo of the whole track is found
+/// at once. The network often loses count in breaks without drums there.
+constexpr double kMachineTempoSearch = 0.05;
+constexpr int kMachineTempoSteps = 2000;
+/// A beat of the network fits if it is that close to the grid
+constexpr double kMachineTolerance = 0.03;
+/// Parts of the track that are checked, in beats
+constexpr int kMachinePartBeats = 16;
+constexpr int kMinPartPeaks = 9;
+/// This share of the parts must fit, none (or only a few if the tempo is an
+/// integer) may have drums somewhere else
+constexpr double kMinFittingParts = 0.6;
+constexpr double kMaxContradictingParts = 0.02;
+constexpr double kMaxContradictingPartsIntegerTempo = 0.1;
+constexpr double kIntegerTempoTolerance = 0.02;
+constexpr double kMaxIntegerTempoDrift = 0.015;
+/// Some tracks really continue half a beat earlier or later after a break. At
+/// least this many parts before and after it must show that.
+constexpr int kMinPartsAfterShift = 4;
+/// The network is sure where the bars begin if it agrees that often
+constexpr double kSureDownbeats = 0.8;
 
 double median(std::vector<double> values) {
     DEBUG_ASSERT(!values.empty());
@@ -135,13 +158,13 @@ double lengthAround(const std::vector<double>& peaks, int i) {
     return median(lengths);
 }
 
-/// How much the lowest frequencies rise at a position, that is where a kick or
-/// a bass note begins
-double bassAttack(const std::vector<float>& bass, double envelopeStep, double position) {
+/// How much an envelope rises at a position. For the lowest frequencies that is
+/// where a kick or a bass note begins.
+double attack(const std::vector<float>& envelope, double envelopeStep, double position) {
     const auto index = [&](double seconds) {
         return std::clamp(static_cast<int>((position + seconds) / envelopeStep),
                 0,
-                static_cast<int>(bass.size()));
+                static_cast<int>(envelope.size()));
     };
     const int begin = index(-0.07);
     const int middle = index(-0.02);
@@ -149,9 +172,9 @@ double bassAttack(const std::vector<float>& bass, double envelopeStep, double po
     if (middle <= begin || end <= middle) {
         return 0;
     }
-    const double before = std::accumulate(bass.begin() + begin, bass.begin() + middle, 0.0) /
+    const double before = std::accumulate(envelope.begin() + begin, envelope.begin() + middle, 0.0) /
             (middle - begin);
-    const double highest = *std::max_element(bass.begin() + index(-0.03), bass.begin() + end);
+    const double highest = *std::max_element(envelope.begin() + index(-0.03), envelope.begin() + end);
     return std::max(0.0, highest - before);
 }
 
@@ -188,7 +211,7 @@ std::vector<double> moveOffbeats(std::vector<double>* pPeaks,
 
     std::vector<double> onBeat(size);
     for (int i = 0; i < size; ++i) {
-        onBeat[i] = bassAttack(bass, envelopeStep, peaks[i]);
+        onBeat[i] = attack(bass, envelopeStep, peaks[i]);
     }
     const double typical = median(onBeat);
     for (Part& part : parts) {
@@ -197,7 +220,7 @@ std::vector<double> moveOffbeats(std::vector<double>* pPeaks,
         double off = 0;
         for (int i = part.begin; i < part.end; ++i) {
             on += onBeat[i];
-            off += bassAttack(bass, envelopeStep, peaks[i] + lengths[i] / 2);
+            off += attack(bass, envelopeStep, peaks[i] + lengths[i] / 2);
         }
         part.isProven = count >= kMinProvenBeats && on > 0 && on > kMinKickRatio * off &&
                 on > kMinKickLevel * typical * count;
@@ -443,17 +466,355 @@ std::vector<int> countBars(const std::vector<double>& beats,
     return positions;
 }
 
-} // namespace
+struct Grid {
+    double first = 0;
+    double length = 0;
+    int count = 0;
 
-TrackedBeats trackBeats(const std::vector<float>& beatLogits,
+    double at(double beat) const {
+        return first + beat * length;
+    }
+};
+
+/// Finds the tempo of a track made with a machine. Returns nothing if there
+/// were human drummers, or if the track has been edited. There are two grids
+/// if the track is shifted by half a beat after a break.
+std::vector<Grid> findMachineTempo(const std::vector<double>& peaks,
+        const std::vector<float>& envelope,
+        double envelopeStep) {
+    std::vector<double> lengths;
+    for (size_t i = 1; i < peaks.size(); ++i) {
+        lengths.push_back(peaks[i] - peaks[i - 1]);
+    }
+    const double typical = median(lengths);
+    if (typical < kMinBeatSeconds) {
+        return {};
+    }
+    // Try all tempos. The network may be wrong by half a beat, so count twice
+    // as fast.
+    double bestLength = 0;
+    double bestStart = 0;
+    double bestMatch = 0;
+    for (int step = -kMachineTempoSteps; step <= kMachineTempoSteps; ++step) {
+        const double half = 0.5 * typical *
+                (1 + kMachineTempoSearch * step / kMachineTempoSteps);
+        double sumCos = 0;
+        double sumSin = 0;
+        for (const double peak : peaks) {
+            const double angle = 2 * M_PI * peak / half;
+            sumCos += std::cos(angle);
+            sumSin += std::sin(angle);
+        }
+        const double match = std::hypot(sumCos, sumSin);
+        if (match > bestMatch) {
+            bestMatch = match;
+            bestLength = half;
+            bestStart = std::atan2(sumSin, sumCos) / (2 * M_PI) * half;
+        }
+    }
+    const auto deviation = [&](double peak) {
+        const double number = std::round((peak - bestStart) / bestLength);
+        return peak - bestStart - number * bestLength;
+    };
+    for (const double tolerance : {0.06, 0.04, kMachineTolerance, kMachineTolerance}) {
+        std::vector<double> numbers;
+        std::vector<double> positions;
+        for (const double peak : peaks) {
+            if (std::abs(deviation(peak)) < tolerance) {
+                numbers.push_back(std::round((peak - bestStart) / bestLength));
+                positions.push_back(peak);
+            }
+        }
+        if (static_cast<int>(numbers.size()) < kMinBeats) {
+            return {};
+        }
+        const Line line = fitLine(
+                numbers, positions, std::vector<double>(numbers.size(), 1.0));
+        bestStart = line.offset;
+        bestLength = line.slope;
+        if (bestLength < kMinBeatSeconds / 2) {
+            return {};
+        }
+    }
+    const double bpm = 30.0 / bestLength;
+    // A track copied from vinyl or tape may be a tiny bit faster or slower, which
+    // adds up until the last beat.
+    const double drift = std::abs(30.0 / std::round(bpm) / bestLength - 1) *
+            (peaks.back() - peaks.front());
+    const bool isInteger = std::abs(bpm - std::round(bpm)) < kIntegerTempoTolerance &&
+            drift < kMaxIntegerTempoDrift;
+    if (isInteger) {
+        // That is what somebody has typed in
+        bestLength = 30.0 / std::round(bpm);
+        std::vector<double> starts;
+        for (const double peak : peaks) {
+            const double error = deviation(peak);
+            if (std::abs(error) < kMachineTolerance) {
+                starts.push_back(error);
+            }
+        }
+        if (starts.empty()) {
+            return {};
+        }
+        bestStart += median(starts);
+    }
+
+    // Look at each part of the track
+    const double length = 2 * bestLength;
+    const double duration = envelope.size() * envelopeStep;
+    std::vector<double> rises;
+    for (const double peak : peaks) {
+        rises.push_back(attack(envelope, envelopeStep, peak));
+    }
+    const double typicalRise = median(rises);
+    // For each part where the beats are: 0 or 1, or -1 if unknown
+    std::vector<int> votes;
+    int fittingParts = 0;
+    int contradictingParts = 0;
+    double begin = bestStart - 0.1 * length;
+    while (begin > 0) {
+        begin -= length;
+    }
+    const double partsBegin = begin;
+    for (; begin + kMachinePartBeats * length < duration;
+            begin += kMachinePartBeats * length) {
+        votes.push_back(-1);
+        const int first = static_cast<int>(
+                std::lower_bound(peaks.begin(), peaks.end(), begin) - peaks.begin());
+        const int last = static_cast<int>(std::lower_bound(peaks.begin(),
+                                                  peaks.end(),
+                                                  begin + kMachinePartBeats * length) -
+                peaks.begin());
+        if (last - first < kMinPartPeaks) {
+            continue;
+        }
+        int fitting = 0;
+        std::array<int, 2> partVotes = {};
+        for (int i = first; i < last; ++i) {
+            if (std::abs(deviation(peaks[i])) < kMachineTolerance) {
+                ++fitting;
+                const auto number = std::llround((peaks[i] - bestStart) / bestLength);
+                ++partVotes[std::abs(number % 2)];
+            }
+        }
+        if (fitting * 5 > (last - first) * 4) {
+            ++fittingParts;
+            votes.back() = partVotes[0] >= partVotes[1] ? 0 : 1;
+            continue;
+        }
+        // The network says something else. Is it right?
+        std::vector<double> partLengths;
+        for (int i = first + 1; i < last; ++i) {
+            partLengths.push_back(peaks[i] - peaks[i - 1]);
+        }
+        const double partLength = median(partLengths);
+        const auto steady = std::count_if(
+                partLengths.begin(), partLengths.end(), [partLength](double value) {
+                    return std::abs(value / partLength - 1) < kSteadyTolerance;
+                });
+        if (steady * 5 <= static_cast<int>(partLengths.size()) * 4 ||
+                std::abs(partLength / length - 1) > 0.05) {
+            continue;
+        }
+        double onPeaks = 0;
+        double betweenPeaks = 0;
+        double onGrid = 0;
+        for (int i = first; i < last; ++i) {
+            onPeaks += rises[i];
+            betweenPeaks += attack(envelope, envelopeStep, peaks[i] + length / 2);
+            onGrid += attack(envelope, envelopeStep, peaks[i] - deviation(peaks[i]));
+        }
+        if (onPeaks > 1.3 * betweenPeaks && onPeaks > 1.15 * onGrid &&
+                onPeaks > 0.4 * typicalRise * (last - first)) {
+            ++contradictingParts;
+        }
+    }
+    const int parts = static_cast<int>(votes.size());
+    if (parts == 0 || fittingParts < kMinFittingParts * parts ||
+            contradictingParts > parts *
+                            (isInteger ? kMaxContradictingPartsIntegerTempo
+                                       : kMaxContradictingParts)) {
+        return {};
+    }
+
+    const auto countVotes = [&votes](int first, int last, int vote) {
+        return static_cast<int>(
+                std::count(votes.begin() + first, votes.begin() + last, vote));
+    };
+    const int vote = countVotes(0, parts, 1) > countVotes(0, parts, 0) ? 1 : 0;
+    // Everything after a break may be shifted by half a beat
+    int shift = parts;
+    int firstVote = vote;
+    int agreeing = countVotes(0, parts, vote) + kMinPartsAfterShift - 1;
+    for (int part = 1; part < parts; ++part) {
+        for (const int before : {0, 1}) {
+            const int votesBefore = countVotes(0, part, before);
+            const int votesAfter = countVotes(part, parts, 1 - before);
+            if (votesBefore >= kMinPartsAfterShift && votesAfter >= kMinPartsAfterShift &&
+                    votesBefore > 4 * countVotes(0, part, 1 - before) &&
+                    votesAfter > 4 * countVotes(part, parts, before) &&
+                    votesBefore + votesAfter > agreeing) {
+                shift = part;
+                firstVote = before;
+                agreeing = votesBefore + votesAfter;
+            }
+        }
+    }
+
+    const auto makeGrid = [&](int gridVote, double from, double to) {
+        Grid grid;
+        grid.length = length;
+        grid.first = bestStart + gridVote * bestLength;
+        grid.first += std::ceil((from - grid.first) / length) * length;
+        grid.count = std::max(0, static_cast<int>((to - grid.first) / length) + 1);
+        return grid;
+    };
+    const double end = std::min(duration, peaks.back() + length / 2);
+    if (shift == parts) {
+        return {makeGrid(vote, 0, end)};
+    }
+    // Find the first beat after the shift
+    const double nearShift = partsBegin + shift * kMachinePartBeats * length;
+    double shiftPosition = nearShift;
+    int score = 0;
+    int bestScore = 0;
+    for (const double peak : peaks) {
+        if (std::abs(peak - nearShift) > 1.5 * kMachinePartBeats * length ||
+                std::abs(deviation(peak)) >= kMachineTolerance) {
+            continue;
+        }
+        const auto number = std::llround((peak - bestStart) / bestLength);
+        const bool isBefore = std::abs(number % 2) == firstVote;
+        if (!isBefore && score >= bestScore) {
+            bestScore = score;
+            shiftPosition = peak - length / 4;
+        }
+        score += isBefore ? 1 : -1;
+    }
+    return {makeGrid(firstVote, 0, shiftPosition - length / 2),
+            makeGrid(1 - firstVote, shiftPosition, end)};
+}
+
+/// How much the music changes at each beat of the grid. Only the biggest
+/// changes are kept, new parts begin there.
+std::vector<double> findChanges(const Grid& grid,
+        const std::vector<float>& envelope,
+        const std::vector<float>& bass,
+        double envelopeStep) {
+    // Sums up to each beat, for the loudness and the bass
+    std::vector<std::array<double, 2>> sums(grid.count + 1);
+    for (int beat = 0; beat < grid.count; ++beat) {
+        const auto index = [&](double value) {
+            return std::clamp(static_cast<int>(grid.at(value) / envelopeStep),
+                    0,
+                    static_cast<int>(std::min(envelope.size(), bass.size())));
+        };
+        const int begin = index(beat);
+        const int end = std::max(begin + 1, index(beat + 1));
+        double loudness = 0;
+        double low = 0;
+        for (int i = begin; i < end && i < static_cast<int>(bass.size()); ++i) {
+            loudness += envelope[i];
+            low += bass[i];
+        }
+        sums[beat + 1] = {sums[beat][0] + loudness / (end - begin),
+                sums[beat][1] + std::log(low / (end - begin) + 0.003)};
+    }
+    std::vector<double> changes(grid.count);
+    for (int beat = kBeatsPerBar; beat <= grid.count - kBeatsPerBar; ++beat) {
+        for (const int reach : {2, 4, 16}) {
+            if (beat < reach || beat + reach > grid.count) {
+                continue;
+            }
+            for (const int band : {0, 1}) {
+                changes[beat] += std::abs(sums[beat + reach][band] -
+                                         2 * sums[beat][band] + sums[beat - reach][band]) /
+                        reach;
+            }
+        }
+    }
+    std::vector<double> peaks(grid.count);
+    for (int beat = 0; beat < grid.count; ++beat) {
+        const auto begin = changes.begin() + std::max(0, beat - 3);
+        const auto end = changes.begin() + std::min(grid.count, beat + 4);
+        if (changes[beat] >= *std::max_element(begin, end)) {
+            peaks[beat] = changes[beat];
+        }
+    }
+    std::vector<double> sorted = peaks;
+    const int kept = std::min(grid.count - 1, std::max(8, grid.count / 24));
+    std::nth_element(sorted.begin(), sorted.begin() + kept, sorted.end(), std::greater<>());
+    for (double& peak : peaks) {
+        if (peak <= sorted[kept]) {
+            peak = 0;
+        }
+    }
+    return peaks;
+}
+
+/// The position in the bar (0..3) of the first beat of the grid. All bars of
+/// such a track have 4 beats. The network is sometimes wrong by half a bar, but
+/// new parts of the track begin with a bar, mostly every 4 bars.
+int findFirstPosition(const Grid& grid,
+        const std::vector<float>& downbeatLogits,
+        const std::vector<double>& changes) {
+    std::array<double, kBeatsPerBar> network = {};
+    double networkSum = 0;
+    for (int beat = 0; beat < grid.count; ++beat) {
+        const int frame = static_cast<int>(grid.at(beat) * BeatThis::kFps);
+        const int begin = std::max(0, frame - 2);
+        const int end = std::min(static_cast<int>(downbeatLogits.size()), frame + 4);
+        if (begin >= end) {
+            continue;
+        }
+        const double highest = *std::max_element(
+                downbeatLogits.begin() + begin, downbeatLogits.begin() + end);
+        const double probability = 1 / (1 + std::exp(-highest));
+        network[beat % kBeatsPerBar] += probability;
+        networkSum += probability;
+    }
+    constexpr int kPhraseBeats = 16;
+    std::array<double, kPhraseBeats> phrases = {};
+    double changeSum = 0;
+    for (int beat = 0; beat < grid.count; ++beat) {
+        phrases[beat % kPhraseBeats] += changes[beat];
+        changeSum += changes[beat];
+    }
+    std::array<double, kBeatsPerBar> scores = {};
+    for (int i = 0; i < kBeatsPerBar; ++i) {
+        const double share = networkSum > 0 ? network[i] / networkSum : 0;
+        scores[i] = share;
+        if (share > kSureDownbeats) {
+            scores[i] += kBeatsPerBar;
+        }
+        if (changeSum <= 0) {
+            continue;
+        }
+        double highest = 0;
+        for (int beat = i; beat < kPhraseBeats; beat += kBeatsPerBar) {
+            scores[i] += phrases[beat] / changeSum;
+            highest = std::max(highest, phrases[beat]);
+        }
+        scores[i] += 0.5 * highest / changeSum;
+    }
+    const int downbeat = static_cast<int>(
+            std::max_element(scores.begin(), scores.end()) - scores.begin());
+    return (kBeatsPerBar - downbeat) % kBeatsPerBar;
+}
+
+struct NumberedBeats {
+    std::vector<double> beats;
+    /// Position in the bar (0..3) of each beat
+    std::vector<int> positions;
+    bool constantTempo = false;
+};
+
+/// Follows the tempo of human drummers
+NumberedBeats followBeats(std::vector<double> peaks,
         const std::vector<float>& downbeatLogits,
         const std::vector<float>& envelope,
         const std::vector<float>& bass,
         double envelopeStep) {
-    std::vector<double> peaks = findPeaks(beatLogits);
-    if (static_cast<int>(peaks.size()) < kMinBeats) {
-        return {};
-    }
     std::vector<double> downbeatPeaks = findPeaks(downbeatLogits);
     const std::vector<double> breaks =
             moveOffbeats(&peaks, &downbeatPeaks, bass, envelopeStep);
@@ -491,6 +852,7 @@ TrackedBeats trackBeats(const std::vector<float>& beatLogits,
             break;
         }
     }
+    NumberedBeats result;
     std::vector<double> beats(count);
     std::vector<double> deviations(count);
     int first = 0;
@@ -526,7 +888,6 @@ TrackedBeats trackBeats(const std::vector<float>& beatLogits,
     const auto percentile = deviations.begin() + (count - 1) * 95 / 100;
     std::nth_element(deviations.begin(), percentile, deviations.end());
 
-    TrackedBeats result;
     result.constantTempo = fitting * 5 >= known.size() * 4 &&
             *percentile < kMaxDeviationSeconds;
     if (result.constantTempo) {
@@ -534,12 +895,15 @@ TrackedBeats trackBeats(const std::vector<float>& beatLogits,
             beats[i] = line.at(i);
         }
     }
-    for (int i = 1; i < count; ++i) {
-        if (beats[i] - beats[i - 1] < kMinBeatSeconds) {
-            // Impossible for music
-            return {};
+    // The network was totally confused where beats are that close or even in the
+    // wrong order. This is no reason to give up the rest of the track.
+    std::vector<double> possibleBeats;
+    for (const double beat : beats) {
+        if (possibleBeats.empty() || beat - possibleBeats.back() >= kMinBeatSeconds) {
+            possibleBeats.push_back(beat);
         }
     }
+    beats = std::move(possibleBeats);
     const double offset = findOffset(beats, envelope, envelopeStep);
     for (double& beat : beats) {
         beat += offset;
@@ -553,7 +917,61 @@ TrackedBeats trackBeats(const std::vector<float>& beatLogits,
             downbeats.push_back(downbeat);
         }
     }
-    std::vector<int> positions = countBars(beats, downbeats);
+    result.positions = countBars(beats, downbeats);
+    result.beats = std::move(beats);
+    return result;
+}
+
+/// Counts the beats of a track with a constant tempo from beginning to end
+NumberedBeats countMachineBeats(const std::vector<Grid>& grids,
+        const std::vector<float>& downbeatLogits,
+        const std::vector<float>& envelope,
+        const std::vector<float>& bass,
+        double envelopeStep) {
+    NumberedBeats result;
+    result.constantTempo = grids.size() == 1;
+    for (const Grid& grid : grids) {
+        const int first = findFirstPosition(
+                grid, downbeatLogits, findChanges(grid, envelope, bass, envelopeStep));
+        for (int beat = 0; beat < grid.count; ++beat) {
+            result.beats.push_back(grid.at(beat));
+            result.positions.push_back((first + beat) % kBeatsPerBar);
+        }
+    }
+    const double offset = findOffset(result.beats, envelope, envelopeStep);
+    for (double& beat : result.beats) {
+        beat += offset;
+    }
+    if (result.beats.front() < 0) {
+        result.beats.erase(result.beats.begin());
+        result.positions.erase(result.positions.begin());
+    }
+    return result;
+}
+
+} // namespace
+
+TrackedBeats trackBeats(const std::vector<float>& beatLogits,
+        const std::vector<float>& downbeatLogits,
+        const std::vector<float>& envelope,
+        const std::vector<float>& bass,
+        double envelopeStep) {
+    const std::vector<double> peaks = findPeaks(beatLogits);
+    if (static_cast<int>(peaks.size()) < kMinBeats) {
+        return {};
+    }
+    const std::vector<Grid> grids = findMachineTempo(peaks, envelope, envelopeStep);
+    NumberedBeats numbered = grids.empty()
+            ? followBeats(peaks, downbeatLogits, envelope, bass, envelopeStep)
+            : countMachineBeats(grids, downbeatLogits, envelope, bass, envelopeStep);
+    std::vector<double> beats = std::move(numbered.beats);
+    std::vector<int> positions = std::move(numbered.positions);
+    const int count = static_cast<int>(beats.size());
+    if (count < kMinBeats) {
+        return {};
+    }
+    TrackedBeats result;
+    result.constantTempo = numbered.constantTempo;
 
     const double bpm = 60.0 * (count - 1) / (beats.back() - beats.front());
     if (bpm < kMinBpm) {

@@ -1,5 +1,8 @@
 #include "library/autodj/djmix.h"
 
+#include <QDir>
+#include <QFileInfo>
+#include <QRegularExpression>
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -19,6 +22,7 @@ using mixxx::track::io::key::ChromaticKey;
 
 constexpr int kBeatsPerBar = 4;
 constexpr int kBarsPerPhrase = 4;
+constexpr int kBeatsPerPhrase = kBeatsPerBar * kBarsPerPhrase;
 constexpr int kMinMixBeats = 8;
 constexpr int kMaxMixBeats = 64;
 constexpr int kMaxManualMixBeats = 16;
@@ -51,6 +55,36 @@ constexpr double kMinDecibels = -24.0;
 constexpr double kFadedDecibels = -5.0;
 /// How many bars at the end of a track determine where its phrases start
 constexpr int kPhraseSearchBars = 48;
+
+/// Club tracks begin and end with drums, made for mixing them. That much of
+/// the beginning is played over the previous track, without its bass.
+constexpr int kMaxClubLeadBeats = 128;
+constexpr int kMaxClubTailBeats = 32;
+constexpr int kTailBars = kMaxClubTailBeats / kBeatsPerBar;
+/// The same if the outgoing track is not a club track
+constexpr int kMaxMixedLeadBeats = 64;
+/// Length of the intro if nothing special happens at its end
+constexpr int kDefaultIntroBars = 16;
+constexpr int kMinIntroBars = 8;
+constexpr int kMaxIntroBars = 48;
+constexpr int kMaxOutroBars = 48;
+constexpr double kMinClubBpm = 108;
+/// Computers don't get faster or slower
+constexpr double kSteadyBarTolerance = 0.002;
+constexpr double kMinSteadyBars = 0.95;
+/// Average strength of the drums that is needed for dancing
+constexpr double kMinIntroDrums = 0.6;
+/// All instruments are playing in a part of a track that is louder than this
+constexpr double kFullMidDecibels = -1.8;
+constexpr double kFullLowDecibels = -1.5;
+/// Everything is playing from the first bar on, don't wait too long then
+constexpr double kFullIntroDecibels = -1.0;
+/// There is no kick and no bass
+constexpr double kQuietLowDecibels = -6.0;
+constexpr double kMinIntroStepDecibels = 2.5;
+constexpr double kMinIntroBassStepDecibels = 4.0;
+constexpr double kMinOutroStepDecibels = 2.0;
+
 constexpr double kDefaultFadeSeconds = 8.0;
 constexpr double kMinFadeSeconds = 0.2;
 /// Keeps it short when the beats of both tracks don't match
@@ -572,6 +606,246 @@ std::vector<bool> findPhrases(const std::vector<Bar>& bars, int endBar) {
     return phrases;
 }
 
+bool isShortMixGenre(const QString& genre, const QString& location) {
+    static const QRegularExpression clubGenres(
+            QStringLiteral("house|techno|trance|electro|dance|edm|club|hardstyle|"
+                           "jumpstyle|rave|dubstep|drum ?(&|and|n) ?bass"),
+            QRegularExpression::CaseInsensitiveOption);
+    static const QRegularExpression shortMixGenres(
+            QStringLiteral("funk|disco|motown|\\b(soul|boogie|jazz|reggae|ragga|"
+                           "rap|hip[- ]?hop|r ?('?n'?|&|and) ?b)\\b"),
+            QRegularExpression::CaseInsensitiveOption);
+    QStringList names;
+    if (!location.isEmpty()) {
+        const QDir folder = QFileInfo(location).dir();
+        names.append(folder.dirName());
+        names.append(QFileInfo(folder.path()).dir().dirName());
+    }
+    names.append(genre);
+    for (QString name : std::as_const(names)) {
+        // Dancehall is no club music in this sense
+        name.replace(QStringLiteral("dancehall"),
+                QStringLiteral("reggae"),
+                Qt::CaseInsensitive);
+        if (name.contains(clubGenres)) {
+            return false;
+        }
+        if (name.contains(shortMixGenres)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+bool hasSteadyTempo(const std::vector<Bar>& bars) {
+    std::vector<double> lengths;
+    for (size_t i = 1; i < bars.size(); ++i) {
+        lengths.push_back(bars[i].position - bars[i - 1].position);
+    }
+    if (static_cast<int>(lengths.size()) < 2 * kDefaultIntroBars) {
+        return false;
+    }
+    const double typical = medianOf(lengths);
+    const auto steady = std::count_if(
+            lengths.begin(), lengths.end(), [typical](double length) {
+                return std::abs(length / typical - 1) < kSteadyBarTolerance;
+            });
+    return steady >= kMinSteadyBars * lengths.size();
+}
+
+namespace {
+
+/// Average of a range of bars. Silence and very loud bars don't count more than
+/// necessary.
+double average(const std::vector<Bar>& bars, double Bar::*pValue, int begin, int end) {
+    begin = std::max(begin, 0);
+    end = std::min(end, static_cast<int>(bars.size()));
+    double sum = 0;
+    for (int bar = begin; bar < end; ++bar) {
+        sum += std::max(bars[bar].*pValue, kMinDecibels);
+    }
+    return end > begin ? sum / (end - begin) : 0;
+}
+
+double averageDrums(const std::vector<Bar>& bars, int begin, int end) {
+    begin = std::max(begin, 0);
+    end = std::min(end, static_cast<int>(bars.size()));
+    double sum = 0;
+    for (int bar = begin; bar < end; ++bar) {
+        sum += std::min(bars[bar].drums, 1.2);
+    }
+    return end > begin ? sum / (end - begin) : 0;
+}
+
+/// How much the arrangement changes at the beginning of a bar
+double changeAt(const std::vector<Bar>& bars, int bar) {
+    constexpr double kDrumsWeight = 8;
+    const int size = static_cast<int>(bars.size());
+    double change = 0;
+    for (const int reach : {1, 2, 4}) {
+        if (bar < reach || bar + reach > size) {
+            continue;
+        }
+        for (const auto pBand : {&Bar::low, &Bar::mid, &Bar::high}) {
+            // Different kinds of silence are not interesting
+            double difference = 0;
+            for (int i = 0; i < reach; ++i) {
+                difference += std::clamp(bars[bar + i].*pBand, -12.0, 12.0) -
+                        std::clamp(bars[bar - 1 - i].*pBand, -12.0, 12.0);
+            }
+            change += std::abs(difference) / reach;
+        }
+        change += kDrumsWeight *
+                std::abs(averageDrums(bars, bar, bar + reach) -
+                        averageDrums(bars, bar - reach, bar));
+    }
+    return change;
+}
+
+/// In which bars (modulo kBarsPerPhrase) the phrases begin, judged by the
+/// biggest changes between two bars.
+/// @param favorite wins if there is no clear answer
+int findPhrasePhase(const std::vector<Bar>& bars, int begin, int end, int favorite) {
+    constexpr int kChanges = 12;
+    begin = std::max(begin, 1);
+    end = std::min(end, static_cast<int>(bars.size()));
+    std::vector<std::pair<double, int>> changes;
+    for (int bar = begin; bar < end; ++bar) {
+        changes.emplace_back(changeAt(bars, bar), bar);
+    }
+    std::sort(changes.rbegin(), changes.rend());
+    changes.resize(std::min<size_t>(changes.size(), kChanges));
+    std::array<double, kBarsPerPhrase> phases = {};
+    double sum = 0;
+    for (const auto& [change, bar] : changes) {
+        phases[bar % kBarsPerPhrase] += change;
+        sum += change;
+    }
+    phases[favorite % kBarsPerPhrase] += 0.2 * sum;
+    return static_cast<int>(
+            std::max_element(phases.begin(), phases.end()) - phases.begin());
+}
+
+/// The same for the end of a track. A few tracks have an extra bar somewhere.
+int findEndPhase(const std::vector<Bar>& bars, int endBar) {
+    constexpr int kSearchBars = 68;
+    const int usual = findPhrasePhase(
+            bars, kBarsPerPhrase, endBar, findFirstDrums(bars, 0).value_or(0));
+    return findPhrasePhase(bars, endBar - kSearchBars, endBar + 2, usual);
+}
+
+int roundUpToPhrase(int bar, int phase) {
+    return bar + (phase - bar % kBarsPerPhrase + kBarsPerPhrase) % kBarsPerPhrase;
+}
+
+bool isClubTrack(const TrackInfo& track, mixxx::Bpm bpm) {
+    return !track.prefersShortMixes && bpm.isValid() && bpm.value() >= kMinClubBpm &&
+            hasSteadyTempo(track.bars);
+}
+
+/// Number of bars with drums right before a bar. A fill may be in between.
+int countDrumBarsBefore(const std::vector<Bar>& bars, int bar) {
+    int begin = bar;
+    while (begin > 0 &&
+            (hasDrums(bars, begin - 1) || hasDrums(bars, begin - 2) ||
+                    hasDrums(bars, begin - 3))) {
+        --begin;
+    }
+    return bar - begin;
+}
+
+} // namespace
+
+std::optional<int> findIntroEnd(const std::vector<Bar>& bars, int firstBar) {
+    constexpr int kSearchBars = 72;
+    const int size = static_cast<int>(bars.size());
+    const std::optional<int> firstDrums = findFirstDrums(bars, firstBar);
+    if (!firstDrums || *firstDrums - firstBar > kMinIntroBars) {
+        return std::nullopt;
+    }
+    const int first = *firstDrums;
+    if (averageDrums(bars, first, first + kMinIntroBars) < kMinIntroDrums + 0.1) {
+        return std::nullopt;
+    }
+    const int phase = findPhrasePhase(bars, first + kBarsPerPhrase, first + kSearchBars, first);
+    std::optional<int> best;
+    double bestChange = 0;
+    int searchEnd = std::min(first + kMaxIntroBars, size - 2 * kBarsPerPhrase);
+    for (int bar = roundUpToPhrase(first + kMinIntroBars - 1, phase); bar <= searchEnd;
+            bar += kBarsPerPhrase) {
+        if (averageDrums(bars, first, bar) < kMinIntroDrums) {
+            break;
+        }
+        // The first break. There is often no kick in the last bar before it.
+        const double drumsBefore = averageDrums(bars, bar - 6, bar - 1);
+        const double drumsAfter = averageDrums(bars, bar, bar + kBarsPerPhrase);
+        const bool isBreak = drumsBefore >= kMinIntroDrums &&
+                (drumsAfter < kMinIntroDrums - 0.1 || drumsAfter < drumsBefore - 0.5 ||
+                        averageDrums(bars, bar, bar + 2) < kMinIntroDrums / 2);
+        const int end = bar + 2 * kBarsPerPhrase;
+        const double mid = average(bars, &Bar::mid, bar, end);
+        const double low = average(bars, &Bar::low, bar, end);
+        const bool isMelody = mid >= kFullMidDecibels &&
+                mid - average(bars, &Bar::mid, first, bar) >= kMinIntroStepDecibels;
+        const bool isBass = low >= kFullLowDecibels && mid >= kFullMidDecibels - 0.7 &&
+                low - average(bars, &Bar::low, first, bar) >= kMinIntroBassStepDecibels;
+        if (!isBreak && !isMelody && !isBass) {
+            continue;
+        }
+        const double change = changeAt(bars, bar);
+        if (!best) {
+            // Maybe the music has changed earlier than it seems, or the real
+            // change comes a bit later.
+            searchEnd = std::min(searchEnd, bar + 2 * kBarsPerPhrase);
+        }
+        if (change > bestChange) {
+            best = bar;
+            bestChange = change;
+        }
+        if (isBreak) {
+            break;
+        }
+    }
+    if (!best && averageDrums(bars, first, first + kDefaultIntroBars) >= kMinDrums + 0.1) {
+        const bool isFull = average(bars, &Bar::mid, first, first + kDefaultIntroBars) >=
+                kFullIntroDecibels;
+        best = roundUpToPhrase(
+                first + (isFull ? kMinIntroBars : kDefaultIntroBars) - 1, phase);
+    }
+    return best;
+}
+
+std::optional<int> findOutroStart(const std::vector<Bar>& bars, int endBar) {
+    const int size = static_cast<int>(bars.size());
+    endBar = std::min(endBar, size);
+    const int phase = findEndPhase(bars, endBar);
+    std::optional<int> best;
+    for (int bar = endBar - kMinIntroBars + 1;
+            bar > std::max(endBar - kMaxOutroBars, size / 2);
+            --bar) {
+        if (bar % kBarsPerPhrase != phase) {
+            continue;
+        }
+        const double before = average(bars, &Bar::mid, bar - 2 * kBarsPerPhrase, bar);
+        double loudestMid = kMinDecibels;
+        double loudestLow = kMinDecibels;
+        for (int i = bar; i + kBarsPerPhrase <= endBar; ++i) {
+            loudestMid = std::max(loudestMid, average(bars, &Bar::mid, i, i + kBarsPerPhrase));
+            loudestLow = std::max(loudestLow, average(bars, &Bar::low, i, i + kBarsPerPhrase));
+        }
+        const bool melodyEnds = before >= kFullMidDecibels - 0.2 &&
+                before - average(bars, &Bar::mid, bar, endBar) >= kMinOutroStepDecibels &&
+                loudestMid <= kFullMidDecibels + 0.3;
+        const bool bassEnds = average(bars, &Bar::low, bar - 2 * kBarsPerPhrase, bar) >=
+                        kFullLowDecibels - 0.5 &&
+                loudestLow <= -kMinIntroBassStepDecibels;
+        if (melodyEnds || bassEnds) {
+            best = bar;
+        }
+    }
+    return best;
+}
+
 double Plan::progressAt(FramePos position) const {
     if (position >= fromEnd) {
         return 1.0;
@@ -682,8 +956,36 @@ Plan makePlan(const TrackInfo& from,
     if (to.introEnd.isValid() && to.introEnd > toBeats.position(toBeat)) {
         // The markers set by the user are more accurate than any guess
         toSwapBeat = toBeats.closestBeat(to.introEnd);
+    } else if (const std::optional<int> introEnd = !now && isClubTrack(to, toBpm)
+                    ? findIntroEnd(to.bars, toFirstBar)
+                    : std::nullopt) {
+        // Drums made for mixing. The next part begins with the swap.
+        plan.isClubIntro = true;
+        const int firstDrums = findFirstDrums(to.bars, toFirstBar).value_or(toFirstBar);
+        int swapBar = *introEnd;
+        if (swapBar - firstDrums >= kDefaultIntroBars - 1 &&
+                average(to.bars, &Bar::low, swapBar, swapBar + kTailBars) < kQuietLowDecibels) {
+            // Followed by a break. Swap earlier, so that the outgoing track is
+            // gone when it begins, and keep the energy until then.
+            swapBar -= kTailBars;
+        }
+        toSwapBeat = toBeats.closestBeat(to.bars[swapBar].position);
+        const int introBeats =
+                toSwapBeat - toBeats.closestBeat(to.bars[firstDrums].position);
+        // Whole phrases, but some tracks lack the very first bar
+        const int extraBeats = introBeats % kBeatsPerPhrase;
+        maxLead = std::min(kMaxClubLeadBeats,
+                extraBeats == kBeatsPerPhrase - kBeatsPerBar ? introBeats
+                                                             : introBeats - extraBeats);
     } else {
-        const std::optional<int> drums = findFirstDrums(to.bars, toFirstBar);
+        const bool isClub = !now && isClubTrack(to, toBpm);
+        const int maxIntroBeats = isClub ? kMaxMixedLeadBeats : kMaxIntroBeats;
+        std::optional<int> drums = findFirstDrums(to.bars, toFirstBar);
+        while (isClub && drums &&
+                averageDrums(to.bars, *drums, *drums + kMinIntroBars) < kMinIntroDrums + 0.1) {
+            // Only a few hits, nobody would dance to it
+            drums = findFirstDrums(to.bars, *drums + 1);
+        }
         if (drums && *drums > toFirstBar) {
             const int intro = findQuietIntro(to.bars, toFirstBar, *drums);
             const int introBeats = toBeats.closestBeat(to.bars[*drums].position) -
@@ -703,12 +1005,12 @@ Plan makePlan(const TrackInfo& from,
             // drums of the outgoing track, up to the first kick.
             toSwapBeat = toBeats.closestBeat(to.bars[*drums].position);
             plan.isBreak = true;
-            maxLead = std::min(maxLead, plan.harmonic ? kMaxIntroBeats : kBeatsPerBar);
+            maxLead = std::min(maxLead, plan.harmonic ? maxIntroBeats : kBeatsPerBar);
         }
         if (drop && (!drums || *drop > *drums)) {
             // The bass comes even later
             const int dropBeat = toBeats.closestBeat(to.bars[*drop].position);
-            if (!plan.isBreak || dropBeat - toSwapBeat <= kMaxIntroBeats) {
+            if (!plan.isBreak || dropBeat - toSwapBeat <= maxIntroBeats) {
                 if (plan.isBreak) {
                     maxLead += dropBeat - toSwapBeat;
                 }
@@ -724,7 +1026,16 @@ Plan makePlan(const TrackInfo& from,
 
     int lead = 0;
     int tail = kCutBeats;
-    if (tempo) {
+    const bool fromClubTrack = !now && isClubTrack(from, fromBpm);
+    const double toSeconds = seconds(to, to.end - toBeats.position(toBeat));
+    if (tempo && plan.isClubIntro) {
+        plan.style = Style::Beatmatched;
+        lead = fromClubTrack ? maxLead : std::min(maxLead, kMaxMixedLeadBeats);
+        while (lead > kBeatsPerPhrase && lead * beatSeconds > toSeconds / 3) {
+            lead -= kBeatsPerPhrase;
+        }
+        tail = fromClubTrack ? kMaxClubTailBeats : kMaxTailBeats;
+    } else if (tempo) {
         plan.style = Style::Beatmatched;
         int beats = kMinMixBeats;
         while (beats < (now ? kMaxManualMixBeats : kMaxMixBeats) &&
@@ -732,7 +1043,6 @@ Plan makePlan(const TrackInfo& from,
             beats *= 2;
         }
         // Leave enough of the incoming track for the transition after this one
-        const double toSeconds = seconds(to, to.end - toBeats.position(toBeat));
         while (beats > kMinMixBeats && beats * beatSeconds > toSeconds / 3) {
             beats /= 2;
         }
@@ -751,10 +1061,13 @@ Plan makePlan(const TrackInfo& from,
         plan.style = Style::Cut;
         // Don't leave the dance floor alone with a break
         if (!keepToPosition) {
-            toBeat = toSwapBeat;
+            toBeat = plan.isClubIntro
+                    ? toSwapBeat - std::min(maxLead, 2 * kBeatsPerPhrase)
+                    : toSwapBeat;
         }
         toSwapBeat = toBeat;
         plan.isBreak = false;
+        plan.isClubIntro = false;
     }
 
     // Find the place for it in the outgoing track
@@ -795,7 +1108,67 @@ Plan makePlan(const TrackInfo& from,
         }
         return anyBar;
     };
-    std::optional<int> swapBeat = findSwap(lead, tail);
+    // Like on a big stage: the new track takes over when the last big part of the
+    // old one is over, not after its outro.
+    const auto findClubSwap = [&]() -> std::optional<int> {
+        const int endBar = nextBar(from.bars, fromBeats.position(lastBeat), 0);
+        const std::optional<int> outro = findOutroStart(from.bars, endBar);
+        int swapBar = 0;
+        if (!outro && !plan.isClubIntro) {
+            return std::nullopt;
+        } else if (!outro) {
+            // It is loud until the end, take the last phrases as outro
+            swapBar = endBar - kMaxClubTailBeats / kBeatsPerBar;
+            const int phase = findEndPhase(from.bars, endBar);
+            while (swapBar > 0 && swapBar % kBarsPerPhrase != phase) {
+                --swapBar;
+            }
+        } else {
+            swapBar = *outro;
+            if (plan.isBreak) {
+                // The drums of the outro replace those that are still missing
+                const int introBars = lead / kBeatsPerBar;
+                while (swapBar < *outro + introBars &&
+                        swapBar + 2 * kBarsPerPhrase <= endBar) {
+                    swapBar += kBarsPerPhrase;
+                }
+            }
+        }
+        for (const int minLead : {2 * kBeatsPerPhrase, kBeatsPerPhrase, kMinMixBeats}) {
+            for (int bar = swapBar; bar + 1 < endBar; bar += kBarsPerPhrase) {
+                const int beat = fromBeats.closestBeat(from.bars[bar].position);
+                if (beat + kCutBeats > lastBeat) {
+                    break;
+                }
+                int possibleLead = std::min(lead, beat - firstBeat);
+                if (plan.isClubIntro) {
+                    // New drums in a break would spoil it
+                    possibleLead = std::min(possibleLead,
+                            kBeatsPerBar * countDrumBarsBefore(from.bars, bar));
+                }
+                if (possibleLead < lead && possibleLead > kBeatsPerPhrase) {
+                    // Start with the first beat of a phrase
+                    const int step = possibleLead >= 2 * kBeatsPerPhrase
+                            ? 2 * kBeatsPerPhrase
+                            : kBeatsPerPhrase;
+                    possibleLead = possibleLead / step * step;
+                }
+                if (possibleLead >= std::min(lead, minLead)) {
+                    lead = possibleLead / kBeatsPerBar * kBeatsPerBar;
+                    tail = std::min(tail, (lastBeat - beat) / kBeatsPerBar * kBeatsPerBar);
+                    return beat;
+                }
+            }
+        }
+        return std::nullopt;
+    };
+    std::optional<int> swapBeat;
+    if (fromClubTrack && !useOutro) {
+        swapBeat = findClubSwap();
+    }
+    if (!swapBeat) {
+        swapBeat = findSwap(lead, tail);
+    }
     while (!swapBeat && lead + tail > kMinMixBeats) {
         // It is too late for a full transition, look for a shorter one
         if (tail > kCutBeats) {
@@ -836,8 +1209,19 @@ Levels incomingLevels(const Plan& plan, double progress, bool hasStems) {
         // Beats since the swap, negative before
         const double beat = progress * plan.beats - plan.leadBeats;
         const double lead = plan.leadBeats;
-        levels.volume = ramp(beat, -lead, -lead + (plan.isBreak ? 1.0 : 4.0));
         const double swap = ramp(beat, 0.0, 1.0);
+        if (plan.isClubIntro) {
+            // Drums that become part of the old track, clearly audible after a
+            // few bars, but without bass. Then everything.
+            const double mid = plan.harmonic ? 0.85 : 0.6;
+            levels.volume = ramp(beat, -lead, -lead + 4.0) *
+                    (0.8 + 0.2 * ramp(beat, -lead, -0.6 * lead));
+            levels.mid = mid + (1.0 - mid) * swap;
+            levels.low = swap;
+            levels.stems[kStemBass] = swap;
+            break;
+        }
+        levels.volume = ramp(beat, -lead, -lead + (plan.isBreak ? 1.0 : 4.0));
         if (hasStems) {
             levels.stems[kStemBass] = swap;
             if (plan.isBreak) {

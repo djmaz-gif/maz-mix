@@ -1915,6 +1915,10 @@ djmix::TrackInfo AutoDJProcessor::djMixTrackInfo(DeckAttributes* pDeck) const {
                 info.trackEnd);
         djmix::measureBars(*pTrack, &info.bars);
     }
+    if (pTrack) {
+        info.prefersShortMixes = djmix::isShortMixGenre(
+                pTrack->getGenre(), pTrack->getLocation());
+    }
     return info;
 }
 

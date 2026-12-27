@@ -75,6 +75,8 @@ struct TrackInfo {
     mixxx::audio::FramePos end;
     /// All bars of the track. Empty if there are no beats.
     std::vector<Bar> bars;
+    /// Funk, disco, soul or hip-hop: not made for long mixes
+    bool prefersShortMixes = false;
 };
 
 struct Plan {
@@ -86,6 +88,9 @@ struct Plan {
     /// The incoming track starts with a break (or only drums, or vocals), all
     /// instruments come in at the swap.
     bool isBreak = false;
+    /// The incoming track starts with drums that are made for mixing. Its next
+    /// part begins at the swap.
+    bool isClubIntro = false;
     /// Melodies and basses of both tracks may be heard at the same time
     bool harmonic = true;
     mixxx::audio::FramePos fromBegin;
@@ -165,6 +170,22 @@ int findQuietIntro(const std::vector<Bar>& bars, int firstBar, int firstDrums);
 /// The bar after the last one with drums. Many tracks end with a melody only.
 std::optional<int> findDrumsEnd(const std::vector<Bar>& bars);
 
+/// Whether a track belongs to a genre with short mixes, like funk or hip-hop.
+/// The names of its folders are more reliable than the genre in the file tags.
+bool isShortMixGenre(const QString& genre, const QString& location);
+
+/// The tempo comes from a machine or computer
+bool hasSteadyTempo(const std::vector<Bar>& bars);
+
+/// The bar where the drums at the beginning of a club track are followed by the
+/// first big part or the first break. Returns nullopt if it doesn't start with
+/// drums.
+std::optional<int> findIntroEnd(const std::vector<Bar>& bars, int firstBar);
+
+/// The bar where the last big part of a club track ends, before endBar. Returns
+/// nullopt if it is loud until the end.
+std::optional<int> findOutroStart(const std::vector<Bar>& bars, int endBar);
+
 /// The first kick of a track that is on the first beat of a bar. Returns an
 /// invalid position if the track has not been analyzed or has no drums.
 mixxx::audio::FramePos findFirstKick(const Track& track);
@@ -173,7 +194,11 @@ mixxx::audio::FramePos findFirstKick(const Track& track);
 /// changes of the arrangement in the bars up to endBar.
 std::vector<bool> findPhrases(const std::vector<Bar>& bars, int endBar);
 
-/// @param transitionSeconds desired length, rounded up to 8, 16, 32 or 64 beats
+/// Club tracks are mixed as long as the intro of the incoming track, up to 128
+/// beats, so that it ends together with the last big part of the outgoing track.
+///
+/// @param transitionSeconds desired length of other mixes, rounded up to 8, 16,
+/// 32 or 64 beats
 /// @param now start with the next bar instead of near the end of the track
 /// @param keepToPosition start the incoming track with the beat closest to its
 /// current position instead of its beginning

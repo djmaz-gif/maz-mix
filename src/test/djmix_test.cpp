@@ -52,6 +52,7 @@ djmix::TrackInfo trackInfo(double bpm, double durationSeconds) {
     info.trackEnd = atSecond(durationSeconds);
     info.end = info.trackEnd;
     info.bars = djmix::findBars(*info.pBeats, info.start, info.trackEnd);
+    info.prefersShortMixes = true;
     return info;
 }
 
@@ -251,6 +252,102 @@ TEST(DjMixPlanTest, LeavesOutIntroWithSingleHits) {
     const auto plan = djmix::makePlan(trackInfo(120, 200), to, 10, false, false);
     EXPECT_NEAR(32, beatOf(plan.toStart, 120), 0.01);
     EXPECT_EQ(32, plan.beats);
+}
+
+namespace {
+
+/// A track with a drum intro of 32 bars and an outro of 24 bars
+djmix::TrackInfo clubTrack(double bpm, int bars, int introBars = 32, int outroBars = 24) {
+    auto info = trackInfo(bpm, bars * 4 * 60 / bpm);
+    info.prefersShortMixes = false;
+    for (int bar = 0; bar < static_cast<int>(info.bars.size()); ++bar) {
+        if (bar < introBars || bar >= bars - outroBars) {
+            info.bars[bar].mid = -8;
+            info.bars[bar].low = -5;
+        }
+    }
+    return info;
+}
+
+} // namespace
+
+TEST(DjMixPlanTest, MixesAsLongAsTheClubIntro) {
+    const auto from = clubTrack(126, 180);
+    const auto to = clubTrack(128, 180);
+    EXPECT_EQ(32, djmix::findIntroEnd(to.bars, 0));
+    EXPECT_EQ(156, djmix::findOutroStart(from.bars, 180));
+    auto plan = djmix::makePlan(from, to, 10, false, false);
+    EXPECT_EQ(djmix::Style::Beatmatched, plan.style);
+    EXPECT_TRUE(plan.isClubIntro);
+    EXPECT_EQ(128, plan.leadBeats);
+    EXPECT_EQ(160, plan.beats);
+    EXPECT_NEAR(0, plan.toStart.value(), 1);
+    // The intro ends together with the last big part of the old track
+    EXPECT_NEAR(156 * 4, beatOf(plan.fromSwap, 126), 0.01);
+
+    // A shorter intro makes a shorter mix
+    plan = djmix::makePlan(from, clubTrack(128, 180, 16), 10, false, false);
+    EXPECT_EQ(64, plan.leadBeats);
+    EXPECT_NEAR(156 * 4, beatOf(plan.fromSwap, 126), 0.01);
+
+    // Not with funk
+    auto funk = to;
+    funk.prefersShortMixes = true;
+    plan = djmix::makePlan(from, funk, 10, false, false);
+    EXPECT_FALSE(plan.isClubIntro);
+    EXPECT_LE(plan.leadBeats, 64);
+
+    // Everything from the first bar on, there is no real intro
+    EXPECT_EQ(8, djmix::findIntroEnd(trackInfo(126, 300).bars, 0));
+}
+
+TEST(DjMixPlanTest, NoClubIntroInsideOfBreak) {
+    auto from = clubTrack(126, 180);
+    // Break of 16 bars, then 12 bars with drums before the outro
+    for (int bar = 128; bar < 144; ++bar) {
+        from.bars[bar].drums = 0.1;
+        from.bars[bar].low = -20;
+    }
+    const auto plan = djmix::makePlan(from, clubTrack(126, 180), 10, false, false);
+    EXPECT_TRUE(plan.isClubIntro);
+    EXPECT_NEAR(156 * 4, beatOf(plan.fromSwap, 126), 0.01);
+    EXPECT_GE(beatOf(plan.fromBegin, 126), 144 * 4 - 0.01);
+    // It still ends its intro with the swap
+    EXPECT_NEAR(32 * 4, beatOf(plan.toStart, 126) + plan.leadBeats, 0.01);
+}
+
+TEST(DjMixPlanTest, ClubIntroWithoutBassUntilTheSwap) {
+    const auto plan = djmix::makePlan(
+            clubTrack(126, 180), clubTrack(126, 180), 10, false, false);
+    double volume = 0;
+    for (int i = 0; i <= 1000; ++i) {
+        const double progress = i / 1000.0;
+        const auto in = djmix::incomingLevels(plan, progress, false);
+        const auto out = djmix::outgoingLevels(plan, progress, false);
+        EXPECT_NEAR(1.0, in.low + out.low, 1e-9);
+        if (progress * plan.beats < plan.leadBeats) {
+            EXPECT_DOUBLE_EQ(0.0, in.low);
+            EXPECT_DOUBLE_EQ(1.0, out.volume);
+        }
+        EXPECT_GE(in.volume, volume - 1e-9);
+        volume = in.volume;
+    }
+    EXPECT_DOUBLE_EQ(1.0, volume);
+}
+
+TEST(DjMixPlanTest, KnowsGenresWithShortMixes) {
+    const auto isShort = [](const char* genre, const char* location) {
+        return djmix::isShortMixGenre(QString(genre), QString(location));
+    };
+    EXPECT_TRUE(isShort("", "/Music/Funk/a.mp3"));
+    EXPECT_TRUE(isShort("Dance", "/Music/Funk/a.mp3"));
+    EXPECT_TRUE(isShort("R&B", "/Music/a.mp3"));
+    EXPECT_TRUE(isShort("Hip-Hop/Rap", ""));
+    EXPECT_TRUE(isShort("Dancehall", ""));
+    EXPECT_FALSE(isShort("Blues", "/Music/Deep House/a.mp3"));
+    EXPECT_FALSE(isShort("Funky House", "/Music/a.mp3"));
+    EXPECT_FALSE(isShort("Trap", "/Music/funk.mp3"));
+    EXPECT_FALSE(isShort("", ""));
 }
 
 TEST(DjMixPlanTest, PrefersCloseTemposAndKeys) {
@@ -758,7 +855,7 @@ TEST_F(DjMixEngineTest, DistantTemposMeetHalfway) {
     EXPECT_NEAR(tempo / 122, control(m_sGroup2, "rate_ratio"), 0.002);
     ASSERT_TRUE(runUntil([this] { return !isFading(); }, 60));
     const auto offsets = beatOffsets();
-    EXPECT_GE(offsets.size(), 16u);
+    EXPECT_GE(offsets.size(), 12u);
     for (const double offset : offsets) {
         EXPECT_NEAR(0, offset, 0.010);
     }

@@ -129,6 +129,15 @@ défaut) et active l'Auto DJ. Pour chaque enchaînement, MaZ Mix :
 - si le morceau suivant commence par une voix ou une mélodie seule, la pose sur
   la batterie du morceau en cours, et fait tomber le premier kick pile au
   changement ;
+- en musique électronique, mesure l'intro du morceau suivant (la batterie faite
+  pour mixer) et la fin de la dernière grande partie du morceau en cours. Le mix
+  dure autant que l'intro, jusqu'à 128 temps (environ 1 minute). L'intro passe
+  sans sa basse sous la dernière grande partie. Quand cette partie se termine,
+  les basses s'échangent sur le « 1 », la suite du nouveau morceau arrive, et
+  l'ancien s'efface en 32 temps ;
+- garde des enchaînements courts pour le funk, le disco, la soul, le R&B, le
+  hip-hop et le reggae. MaZ Mix les reconnaît au nom du dossier, sinon au genre
+  écrit dans le fichier ;
 - compte les mesures et les phrases des deux morceaux et fait tomber le
   changement de basse sur le « 1 » d'une phrase ;
 - si la basse arrive plus tard que la batterie, le lance aussi à l'avance, pour
@@ -142,8 +151,9 @@ défaut) et active l'Auto DJ. Pour chaque enchaînement, MaZ Mix :
   tous les instruments sont là, et coupe le précédent en 4 temps ;
 - sans grille de temps, fait un fondu simple.
 
-La durée est arrondie à 8, 16, 32 ou 64 temps, sauf si un break demande plus. Le
-bouton **Atténue** lance le mix à la prochaine mesure.
+En dehors des intros de musique électronique, la durée est arrondie à 8, 16, 32
+ou 64 temps, sauf si un break demande plus. Le bouton **Atténue** lance le mix à
+la prochaine mesure.
 
 Tant que l'IA n'a pas fini d'écouter un morceau, MaZ Mix connaît son BPM mais pas
 la place des temps. Il ne superpose donc pas les deux rythmes : **Atténue** attend
@@ -156,7 +166,9 @@ est recalculé pour partir sur la mesure suivante.
 
 MaZ Mix analyse chaque morceau avec **Beat This!**, une IA libre de l'université
 de Linz (licence MIT). Elle suit un batteur dont le tempo bouge et trouve le
-premier temps de chaque mesure. Tout se passe sur ton ordinateur. L'analyse prend
+premier temps de chaque mesure. Pour un morceau fait à la machine, MaZ Mix garde
+un seul tempo du début à la fin, même pendant les breaks sans batterie. Tout se
+passe sur ton ordinateur. L'analyse prend
 de 10 à 30 secondes par morceau, au chargement : pour tout préparer d'avance,
 sélectionne tes morceaux dans **Analyser** et lance l'analyse.
 

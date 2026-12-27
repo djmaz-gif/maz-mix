@@ -204,3 +204,46 @@ TEST(AnalyzerMazBeatsTest, BelievesTheKickAfterBreak) {
         EXPECT_NEAR(beat, *next, 0.012);
     }
 }
+
+TEST(AnalyzerMazBeatsTest, MachineKeepsItsTempoInBreaks) {
+    // 128 BPM. During the break, the network follows a melody that is off the
+    // beat, and it gets the bars wrong.
+    std::vector<double> beats;
+    std::vector<int> bars;
+    for (int i = 0; i < 640; ++i) {
+        const bool isBreak = i >= 256 && i < 320;
+        beats.push_back(0.35 + i * 60.0 / 128 + (isBreak ? 0.1 : 0));
+        if (i % 4 == (isBreak ? 2 : 0)) {
+            bars.push_back(i);
+        }
+    }
+    const auto result = track(predictions(beats, bars));
+    EXPECT_TRUE(result.constantTempo);
+    ASSERT_EQ(640u, result.beats.size());
+    for (int i = 0; i < 640; ++i) {
+        EXPECT_NEAR(0.35 + i * 60.0 / 128, result.beats[i], 0.01);
+    }
+    ASSERT_EQ(160u, result.bars.size());
+    for (int i = 0; i < 160; ++i) {
+        EXPECT_EQ(4 * i, result.bars[i]);
+    }
+}
+
+TEST(AnalyzerMazBeatsTest, DoesNotRoundTempoOfVinylRip) {
+    // Close to 125 BPM, but not close enough for 7 minutes
+    constexpr double kLength = 60.0 / 124.985;
+    std::vector<double> beats;
+    std::vector<int> bars;
+    for (int i = 0; i < 900; ++i) {
+        beats.push_back(0.2 + i * kLength);
+        if (i % 4 == 0) {
+            bars.push_back(i);
+        }
+    }
+    const auto result = track(predictions(beats, bars));
+    EXPECT_TRUE(result.constantTempo);
+    ASSERT_EQ(900u, result.beats.size());
+    for (int i = 0; i < 900; ++i) {
+        EXPECT_NEAR(beats[i], result.beats[i], 0.006);
+    }
+}
